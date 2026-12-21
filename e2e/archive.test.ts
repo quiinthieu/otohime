@@ -1,0 +1,424 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { chromium, type Page } from "playwright-core";
+import { Pool } from "pg";
+import { parseImport } from "../lib/games/import-parsers.ts";
+
+const baseURL = process.env.BASE_URL!;
+const dbURL = process.env.DATABASE_URL!;
+for (const url of [baseURL, dbURL])
+  assert.ok(
+    ["localhost", "127.0.0.1"].includes(new URL(url).hostname),
+    "Use disposable local services only",
+  );
+const paths = ["/", "/games/botw", "/games/oot", "/games/witcher-3"];
+const studio = async (page: Page, path: string) => {
+  const res = await page.goto(path);
+  assert.equal(res?.status(), 200);
+  await page.locator(".topbar").waitFor();
+  await page.waitForLoadState("networkidle");
+};
+// Keep one response in flight while the user continues editing.
+async function holdResponse(page: Page, path: string) {
+  const handle = await page.evaluateHandle((url) => {
+    const fetch = window.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    window.fetch = async (...args) => {
+      if (String(args[0]) !== url) return fetch(...args);
+      window.fetch = fetch;
+      const response = await fetch(...args);
+      await gate;
+      return response;
+    };
+    return release;
+  }, "/api/games/" + path);
+  return () => handle.evaluate((release) => release());
+}
+const focusWindow = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+async function writes(page: Page, status: number) {
+  for (const [method, path] of [
+    ["PATCH", "botw/progress"],
+    ["POST", "import"],
+    ["POST", "oot/reset"],
+  ]) {
+    const r = await page.request.fetch("/api/games/" + path, {
+      method,
+      data: {},
+      headers: { Origin: baseURL },
+    });
+    assert.equal(r.status(), status, path);
+  }
+}
+
+test("public archive, owner saves and Canvas migration", async (t) => {
+  const db = new Pool({ connectionString: dbURL });
+  const email = randomUUID() + "@example.test",
+    password = randomUUID();
+  t.after(async () => {
+    try {
+      await db.query(
+        'delete from game_progress where updated_by_user_id in (select id from "user" where email=$1)',
+        [email],
+      );
+      await db.query('delete from "user" where email=$1', [email]);
+    } finally {
+      await db.end();
+    }
+  });
+  assert.equal(
+    (await db.query("select count(*) from game_progress")).rows[0].count,
+    "0",
+    "Requires an empty archive",
+  );
+  const browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: ["--mute-audio"],
+  });
+  t.after(() => browser.close());
+  const errors: string[] = [];
+  function observe(page: Page) {
+    page.setDefaultTimeout(10000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+  }
+  for (const width of [1280, 390]) {
+    const page = await browser.newPage({
+      baseURL,
+      viewport: { width, height: width === 390 ? 844 : 920 },
+      deviceScaleFactor: 2,
+    });
+    observe(page);
+    for (const theme of ["Light", "Dark"]) {
+      await studio(page, "/");
+      await page.getByLabel("Theme").selectOption(theme);
+      for (const path of paths) {
+        await studio(page, path);
+        assert.equal(
+          await page
+            .locator("html")
+            .evaluate((e) => e.classList.contains("dark")),
+          theme === "Dark",
+        );
+        assert.ok(
+          await page
+            .getByText("Public Read-Only", { exact: true })
+            .first()
+            .isVisible(),
+        );
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+          path,
+        );
+        if (path !== "/") {
+          assert.ok(await page.locator(".entry input").first().isDisabled());
+          await page.getByLabel("Search tracker").fill("abcdef-no-match");
+          await page.getByText(/No results/).waitFor();
+          await page.getByLabel("Search tracker").clear();
+          if (path.endsWith("witcher-3")) {
+            await page.getByText("Cutoffs Guide", { exact: true }).click();
+            await page
+              .getByRole("dialog")
+              .getByText(/Isle of Mists/)
+              .first()
+              .waitFor();
+            await page.keyboard.press("Escape");
+          }
+          await page.locator(".seg-item").nth(1).click();
+          await page
+            .locator(".seg-item.on")
+            .filter({ hasText: /Upgrades|Fairy|Gwent/ })
+            .waitFor();
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+            width,
+          );
+        }
+        const shot =
+          width === 1280
+            ? theme === "Light"
+              ? "/"
+              : paths[1]
+            : theme === "Light"
+              ? paths[2]
+              : paths[3];
+        if (path === shot && process.env.SCREENSHOTS) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({
+            path:
+              process.env.SCREENSHOTS +
+              "/" +
+              (width === 1280 ? "desktop" : "mobile") +
+              "-" +
+              theme.toLowerCase() +
+              ".png",
+          });
+        }
+      }
+    }
+    await page.evaluate(() => localStorage.setItem("theme", "dark"));
+    await page.reload();
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLSelectElement>('[aria-label="Theme"]')
+          ?.value === "Dark",
+    );
+    assert.ok(await page.locator("html.dark").count());
+    await page.keyboard.press("Control+k");
+    await page.getByLabel("Search all games").fill("Meat Skewer");
+    await page
+      .getByRole("dialog")
+      .getByText("Meat Skewer", { exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole("checkbox", { name: "Meat Skewer", exact: true })
+      .waitFor();
+    await writes(page, 401);
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+  for (const path of ["/work", "/projects", "/notes", "/ryugu", "/shore"])
+    assert.equal((await fetch(baseURL + path)).status, 404);
+  const page = await browser.newPage({
+    baseURL,
+    viewport: { width: 1280, height: 900 },
+  });
+  observe(page);
+  await page.addInitScript(() => {
+    for (const method of ["getItem", "setItem"] as const) {
+      const original = Storage.prototype[method];
+      Object.defineProperty(Storage.prototype, method, {
+        value(this: Storage, ...args: string[]) {
+          if (args[0] === "theme") throw new DOMException("Storage blocked");
+          return Reflect.apply(original, this, args);
+        },
+      });
+    }
+  });
+  await studio(page, "/");
+  assert.equal(await page.getByLabel("Theme").inputValue(), "System");
+  await page.getByLabel("Theme").selectOption("Dark");
+  await page.locator("html.dark").waitFor();
+  const created = await page.request.post("/api/auth/sign-up/email", {
+    headers: { Origin: baseURL },
+    data: { email, password, name: "Archive test" },
+  });
+  assert.equal(created.status(), 200);
+  await writes(page, 403);
+  await page.context().clearCookies();
+  await db.query("update \"user\" set role='owner' where email=$1", [email]);
+  await page.goto("/sign-in", { waitUntil: "networkidle" });
+  const padding = await page
+    .locator("[name=password]")
+    .evaluate((input) => parseFloat(getComputedStyle(input).paddingRight));
+  assert.ok(
+    padding >=
+      (await page
+        .locator(".reveal")
+        .evaluate((button) => button.clientWidth + 10)),
+  );
+  if (process.env.SCREENSHOTS)
+    await page.screenshot({ path: process.env.SCREENSHOTS + "/sign-in.png" });
+  await page.locator("[name=email]").fill(email);
+  await page.locator("[name=password]").fill(password);
+  await page.getByRole("button", { name: /Log in/ }).click();
+  await page.getByText("Owner · Synced").waitFor();
+  const clickSave = async (
+    name: string,
+    role: "button" | "checkbox" = "button",
+  ) => {
+    const response = page.waitForResponse(
+      (r) => r.url().includes("/api/games/") && r.request().method() !== "GET",
+    );
+    await page.getByRole(role, { name, exact: true }).first().click();
+    assert.equal((await response).status(), 200, name);
+    await page.getByText("Owner · Synced").waitFor();
+  };
+  await studio(page, paths[1]);
+  const synced = page.getByText("Owner · Synced");
+  await page.route(
+    "**/api/games/progress",
+    (route) => route.fulfill({ body: "invalid" }),
+    { times: 1 },
+  );
+  await focusWindow(page);
+  await page.getByText("Sync error").waitFor();
+  await focusWindow(page);
+  await synced.waitFor();
+  const releaseRefresh = await holdResponse(page, "progress");
+  const stale = page.waitForResponse("**/api/games/progress");
+  await focusWindow(page);
+  await stale;
+  const releaseSave = await holdResponse(page, "botw/progress");
+  const shirt = page.getByRole("checkbox", { name: "Old Shirt", exact: true });
+  const trousers = page.getByRole("checkbox", {
+    name: "Well-Worn Trousers",
+    exact: true,
+  });
+  try {
+    await shirt.check();
+    assert.ok(await trousers.isEnabled());
+    await trousers.check();
+    assert.ok(await shirt.isChecked());
+  } finally {
+    await releaseSave();
+  }
+  await synced.waitFor();
+  await releaseRefresh();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  assert.ok(await shirt.isChecked());
+  assert.ok(await trousers.isChecked());
+  await page.reload();
+  await shirt.waitFor();
+  assert.ok(await shirt.isChecked());
+  assert.ok(await trousers.isChecked());
+  await page.getByText("★ Upgrades", { exact: false }).first().click();
+  await clickSave("Hylian Hood ★3");
+  await page.reload();
+  await page.getByText(/3 \/ 280/).waitFor();
+  await studio(page, paths[2] + "?tab=song");
+  await clickSave("L");
+  await clickSave("A");
+  await page.reload();
+  await page.getByText(/L A –/).waitFor();
+  await studio(page, paths[3] + "?tab=gwent");
+  await clickSave("Increase Blue Stripes Commando");
+  await page.reload();
+  await page.getByText("1/3", { exact: true }).first().waitFor();
+  await studio(page, paths[2]);
+  await clickSave("Increase Gold Skulltulas");
+  await clickSave("Bean", "checkbox");
+  await clickSave("Bugs", "checkbox");
+  await studio(page, paths[3] + "?tab=loot");
+  const region = page.getByLabel("Region", { exact: true });
+  await region.fill("Novigrad");
+  await page.locator(".entry input[type=checkbox]").first().check();
+  await synced.waitFor();
+  assert.equal(await region.inputValue(), "Novigrad");
+  const otherDevice = await page.request.patch(
+    "/api/games/witcher-3/progress",
+    {
+      headers: { Origin: baseURL },
+      data: { Level: 7 },
+    },
+  );
+  assert.equal(otherDevice.status(), 200);
+  await focusWindow(page);
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLInputElement>('[name="Level"]')?.value === "7",
+  );
+  assert.equal(await region.inputValue(), "Novigrad");
+  const snapshot = page.waitForRequest("**/api/games/witcher-3/progress");
+  await clickSave("Save snapshot");
+  assert.deepEqual((await snapshot).postDataJSON(), { Region: "Novigrad" });
+  await studio(page, paths[3] + "?tab=skills");
+  await clickSave("Place of Power 1", "checkbox");
+  const codes = [
+    btoa(JSON.stringify({ c: ["rec-meat-skewer"], u: { "hylian-hood": 2 } })),
+    btoa(
+      JSON.stringify({
+        v: 1,
+        c: { s1_kokiri_sword: true },
+        b: {},
+        f: [],
+        sc: [],
+        sk: 7,
+        ft: 0,
+      }),
+    ),
+    ...[
+      { app: "W3_QUEST_TRACKER", doneIds: ["q-p0-01"] },
+      { app: "W3_GWENT_TRACKER", collectedIds: ["nr-01"] },
+      { app: "W3_BLADE_OILS_TRACKER", craftedKeys: ["necrophage:superior"] },
+    ].map((x) => JSON.stringify({ version: 1, ...x })),
+  ];
+  await studio(page, "/");
+  for (const raw of codes) {
+    await page
+      .getByRole("button", { name: "Import Code", exact: true })
+      .click();
+    await page.locator("textarea").fill(raw);
+    if (raw === codes[0]) {
+      const release = await holdResponse(page, "import");
+      try {
+        await page.getByRole("button", { name: "Confirm import" }).click();
+        const saving = page.getByRole("button", {
+          name: "Saving...",
+          exact: true,
+        });
+        await saving.waitFor();
+        assert.ok(await saving.isDisabled());
+        assert.equal(
+          await page.getByText(/Only the owner can save/).count(),
+          0,
+        );
+      } finally {
+        await release();
+      }
+      await synced.waitFor();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+    } else {
+      await clickSave("Confirm import");
+    }
+  }
+  await page.reload();
+  const pending = page.waitForEvent("download");
+  await page.getByText("Export All JSON").first().click();
+  const data = parseImport(
+    await readFile(await (await pending).path(), "utf8"),
+  ).games;
+  assert.equal(data.botw["old-shirt"], 1);
+  assert.equal(data.botw["star:hylian-hood"], 3);
+  assert.equal(data.botw["rec-meat-skewer"], 1);
+  assert.equal(data.oot.skulltulas, 7);
+  assert.equal(data.oot.s7_bean_zr, 1);
+  assert.equal(data.oot["s7_bean_zr:bugs"], 1);
+  assert.equal(data["witcher-3"].Level, 7);
+  assert.equal(data["witcher-3"].Region, "Novigrad");
+  assert.equal(data["witcher-3"].power0, 1);
+  assert.equal(data.oot.song, "LA");
+  for (const id of [
+    "q-p0-01",
+    "nr-01",
+    "necrophage:basic",
+    "necrophage:superior",
+  ])
+    assert.equal(data["witcher-3"][id], 1);
+  await page.goto("/account", { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "Account" }).waitFor();
+  await page.getByText("This device").waitFor();
+  assert.deepEqual(
+    await page
+      .locator(".card")
+      .evaluateAll((cards) =>
+        cards.map((card) => getComputedStyle(card).borderTopWidth),
+      ),
+    ["1px", "1px", "1px"],
+  );
+  if (process.env.SCREENSHOTS)
+    await page.screenshot({
+      path: process.env.SCREENSHOTS + "/account.png",
+      fullPage: true,
+    });
+  await page.getByRole("button", { name: "Sign Out", exact: true }).click();
+  await page.getByText("Public Read-Only", { exact: true }).first().waitFor();
+  await writes(page, 401);
+  assert.deepEqual(errors, []);
+});

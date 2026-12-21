@@ -39,11 +39,6 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # Pinned: ubuntu-latest is migrating to 26.04; move deliberately, not by drift.
     runs-on: ubuntu-24.04
-    # Run 40820018472 exhausted 960s at the peep-box cases, before the palace
-    # and remaining browser coverage. Run 40837465689 exhausted 1200s without assertion failures. Allow 1800s for the serial suite,
-    # 32m for readiness/TERM/diagnostics, and 50m for all probes.
-    # Individual assertions retain their timeouts; exit 124 still fails the job.
-    # Streamlined execution timeouts
     timeout-minutes: 15
     services:
       postgres:
@@ -62,14 +57,12 @@ jobs:
       DATABASE_URL: postgresql://otohime:otohime@localhost:5432/otohime
       BETTER_AUTH_URL: http://localhost:3000
       BASE_URL: http://localhost:3000
-      GHOSTS_ENDPOINT: ws://127.0.0.1:8788/ghosts
-      GHOSTS_FAKE_BASE: http://127.0.0.1:8788
     steps:
       - uses: actions/checkout@v7
         with:
           # Inspect every commit in a push, including a code commit followed by a report commit.
           fetch-depth: 0
-      - name: Check guestbook delivery author
+      - name: Check archive delivery author
         if: github.event_name == 'push'
         env:
           PUSH_BEFORE: ${{ github.event.before }}
@@ -80,11 +73,11 @@ jobs:
             commits="$(git rev-list "$PUSH_BEFORE..$GITHUB_SHA")"
           fi
           for commit in $commits; do
-            if git diff-tree --no-commit-id --name-only -r "$commit" | grep -Eq '^(app/api/guestbook/|lib/guestbook[^/]*|e2e/guestbook-api\.test\.ts$|db/schema\.ts$|db/migrations/)'; then
+            if git diff-tree --no-commit-id --name-only -r "$commit" | grep -Eq '^(app/api/games/|lib/games/|e2e/archive\.test\.ts$|db/schema\.ts$|db/migrations/)'; then
               author="$(git show -s --format='%an <%ae>' "$commit")"
               # Local commits and GitHub squash merges use these owner spellings.
               if [ "$author" != 'Otohime <quiinthieu@gmail.com>' ] && [ "$author" != 'Ōtohime <quiinthieu@gmail.com>' ]; then
-                echo "Guestbook delivery $commit has an undeployable author: $author" >&2
+                echo "Archive delivery $commit has an undeployable author: $author" >&2
                 exit 1
               fi
             fi
@@ -104,9 +97,6 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
-      - name: Decide whether browser coverage is required
-        id: browser
-        run: node scripts/ci-browser-gate.mjs
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -122,12 +112,6 @@ jobs:
         run: node scripts/tap-annotate.mjs "$RUNNER_TEMP/npm-test.tap"
       # The production deploy script against a fake npx, here so GNU timeout (not the macOS fallback) is exercised.
       - run: bash scripts/vercel-deploy.test.sh
-      # verify-deploy.sh against a local fake /api/health: a sha mismatch must exit nonzero without running the e2e.
-      - run: bash scripts/verify-deploy.sh --self-test
-      # probe-history.sh against local fixture health/pages/git: stale leaves, wrong totals and moving deploys must fail.
-      - run: bash scripts/probe-history.sh --self-test
-      # public/ask-index.json is built from content/site.ts and the Gazette; a content edit must regenerate it.
-      - run: npm run ask:check
       - name: Migrations match db/schema.ts
         run: |
           npx drizzle-kit check
@@ -135,7 +119,6 @@ jobs:
           # generate wrote files = schema changed without a committed migration
           test -z "$(git status --porcelain db/migrations)"
       - run: npm run build
-      - run: npm run history:check -- --strict --rev="$GITHUB_SHA"
       - run: npm run db:migrate
       - name: Publish application build identity
         run: |
@@ -145,32 +128,13 @@ jobs:
           name: app-build-${{ github.sha }}-${{ github.run_id }}
           path: ${{ runner.temp }}/app-build.json
           if-no-files-found: error
-      - name: Start local ghost fake
-        if: steps.browser.outputs.browser == 'true'
-        run: |
-          node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ghosts-fake.mjs --port 8788 --origins "$BASE_URL" >"$RUNNER_TEMP/ghosts-fake.log" 2>&1 &
-          echo "$!" >"$RUNNER_TEMP/ghosts-fake.pid"
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$GHOSTS_FAKE_BASE/__ready"
-      # Keep per-assertion reporting; the EXIT fallback also covers readiness and pre-reporter crashes.
       - name: E2E against next start
-        timeout-minutes: 10
-        if: steps.browser.outputs.browser == 'true'
-        env:
-          E2E_SPLIT_HTTP: "1"
         run: |
-          set -o pipefail
-          trap 'status=$?; trap - EXIT; node scripts/browser-gate-diagnostics.mjs "E2E against next start" "$status" "$RUNNER_TEMP/e2e.log" || true; exit "$status"' EXIT
-          : >"$RUNNER_TEMP/e2e.log"
           npm start >"$RUNNER_TEMP/next-start.log" 2>&1 &
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 "$BASE_URL/api/health" 2>&1 | tee -a "$RUNNER_TEMP/e2e.log"
-          command -v timeout >/dev/null 2>&1 || timeout() { node -e 'const {spawn}=require("node:child_process");const a=process.argv.slice(1);while(a[0]?.startsWith("-"))a.shift();const ms=parseFloat(a.shift())*1000;const c=spawn(a[0],a.slice(1),{stdio:"inherit",detached:true});let timedOut=false;const t=setTimeout(()=>{timedOut=true;try{process.kill(-c.pid,"SIGTERM")}catch{};setTimeout(()=>{try{process.kill(-c.pid,"SIGKILL")}catch{}},1000)},ms);c.on("exit",(code)=>{clearTimeout(t);process.exit(timedOut?124:code??1)})' -- "$@"; }
-          timeout --signal=TERM --kill-after=10s 600s npm run test:e2e 2>&1 | tee -a "$RUNNER_TEMP/e2e.log"
-      - name: Stop local ghost fake
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/ghosts-fake.pid" ]; then
-            kill "$(cat "$RUNNER_TEMP/ghosts-fake.pid")" 2>/dev/null || true
-          fi
+          trap 'cat "$RUNNER_TEMP/next-start.log"' ERR
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS "$BASE_URL/api/health"
+          npm run test:e2e
+          EXPECT_SHA="$GITHUB_SHA" bash scripts/verify-deploy.sh "$BASE_URL"
 
   preview:
     if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
@@ -222,14 +186,7 @@ jobs:
           echo "::add-mask::$(node -p 'new URL(process.argv[1]).password' "$direct")"
           { echo "DATABASE_URL=$direct"; echo "DATABASE_URL_POOLED=$pooled"; } >> "$GITHUB_ENV"
       - run: npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel pull --yes --environment=preview
-      - run: npm run history:index -- --strict --rev="$GITHUB_SHA"
-      - run: npm run history:check -- --strict --rev="$GITHUB_SHA"
-      - name: Refresh public stamp ledger
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ledger-fetch.mjs
       - run: npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel build
-      - run: npm run history:check -- --strict --rev="$GITHUB_SHA"
       - run: npm run db:migrate # DATABASE_URL = direct URL of the PR branch
       - name: Deploy
         id: deploy
@@ -240,7 +197,15 @@ jobs:
       - name: Smoke test (vercel curl adds the protection bypass)
         env:
           URL: ${{ steps.deploy.outputs.url }}
-        run: npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel curl "$URL/api/health" --yes -- --fail --silent --show-error
+        run: |
+          for path in /api/health /api/games/progress / /games/botw /games/oot /games/witcher-3; do
+            npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel curl "$URL$path" --yes -- --fail --silent --show-error > "$RUNNER_TEMP/smoke"
+            case "$path" in
+              /api/health) jq -e --arg sha "$GITHUB_SHA" ".ok and .sha == \$sha" "$RUNNER_TEMP/smoke" ;;
+              /api/games/progress) jq -e ".botw and .oot and .[\"witcher-3\"]" "$RUNNER_TEMP/smoke" >/dev/null ;;
+              *) grep -Fq "Public Read-Only" "$RUNNER_TEMP/smoke" ;;
+            esac
+          done
       - name: Comment preview URL
         env:
           GH_TOKEN: ${{ github.token }}
@@ -276,7 +241,7 @@ jobs:
       actions: read
     # Setup + pull + build + migrate take about 2 minutes (run 40311256064: pull 13 s, build 31 s, migrate 3 s);
     # production-ship-decision bounds its descendant check wait at 8 minutes (SHIP_WAIT_SECONDS=480),
-    # the deploy script bounds the upload at 5 and readiness at 7, and the terminal/press e2e after it takes
+    # the deploy script bounds the upload at 5 and readiness at 7, and the public smoke test after it takes
     # about 2 (107 s against otohime.dev), so this is only a backstop.
     timeout-minutes: 26
     env:
@@ -308,19 +273,9 @@ jobs:
         if: steps.ship.outputs.ship == 'true'
       - run: npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel pull --yes --environment=production
         if: steps.ship.outputs.ship == 'true'
-      - name: Refresh public stamp ledger
+      - name: Build production archive
         if: steps.ship.outputs.ship == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ledger-fetch.mjs
-      # Build before migrating: a failed build never leaves prod migrated ahead of its code.
-      - name: Build production bundle with strict changelog history
-        if: steps.ship.outputs.ship == 'true'
-        run: |
-          npm run history:index -- --strict --rev="$GITHUB_SHA"
-          npm run history:check -- --strict --rev="$GITHUB_SHA"
-          npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel build --prod
-          npm run history:check -- --strict --rev="$GITHUB_SHA"
+        run: npx --yes --package=vercel@64.7.0 --package=@types/estree@1.0.9 -- vercel build --prod
       - run: npm run db:migrate
         if: steps.ship.outputs.ship == 'true'
         env:
@@ -332,14 +287,11 @@ jobs:
         # Upload 5 + ready 7 is the deploy's own budget; the job's 26 also covers ship wait and verify below.
         timeout-minutes: 12
         run: bash scripts/vercel-deploy.sh
-      # The live site must serve this commit and pass the terminal, press and postcard HTTP/browser flows.
+      # The live site must serve this commit and pass the public game archive checks.
       # These tests run read-only against https://otohime.dev with the runner's Google Chrome.
-      - name: Verify the deployed sha, terminal, press and postcards
+      - name: Verify the deployed SHA and public archive
         if: steps.ship.outputs.ship == 'true'
         run: EXPECT_SHA="$GITHUB_SHA" bash scripts/verify-deploy.sh https://otohime.dev
-      - name: Verify deployed palace changelog history
-        if: steps.ship.outputs.ship == 'true'
-        run: EXPECT_SHA="$GITHUB_SHA" bash scripts/probe-history.sh https://otohime.dev
 
   cleanup:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
