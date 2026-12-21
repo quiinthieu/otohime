@@ -68,10 +68,12 @@ export function Search({ close }: { close: () => void }) {
 }
 export function Import({
   owner,
+  saving,
   archive,
   commit,
 }: {
   owner: boolean;
+  saving: boolean;
   archive: Archive;
   commit: (raw: string, mode: string) => void;
 }) {
@@ -141,9 +143,10 @@ export function Import({
           {owner && (
             <button
               className="btn-sm btn-accent"
+              disabled={saving}
               onClick={() => commit(raw, mode)}
             >
-              Confirm import
+              {saving ? "Saving..." : "Confirm import"}
             </button>
           )}
         </>

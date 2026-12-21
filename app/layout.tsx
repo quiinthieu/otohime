@@ -5,7 +5,12 @@ export const metadata = {
   description: "A playthrough archive for Zelda and The Witcher 3.",
   other: { "build-sha": process.env.BUILD_SHA },
 };
-const initTheme = `try{const choice=localStorage.getItem('theme')||'System';document.documentElement.classList.toggle('dark',choice==='Dark'||(choice==='System'&&matchMedia('(prefers-color-scheme:dark)').matches))}catch{}`;
+const initTheme = `(() => {
+  let theme;
+  try { theme = localStorage.getItem("theme")?.toLowerCase() } catch {}
+  const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme:dark)").matches);
+  document.documentElement.classList.toggle("dark", dark);
+})();`;
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>

@@ -2,8 +2,8 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { games, gameFor } from "@/lib/games/registry";
-import { exportCode } from "@/lib/games/import-parsers";
-import type { Archive } from "@/lib/games/model";
+import { apply, exportCode } from "@/lib/games/import-parsers";
+import type { Archive, Progress } from "@/lib/games/model";
 import { Hub } from "./hub";
 import { TrackerView } from "./tracker";
 import { Dialog, Search, Import } from "./dialogs";
@@ -21,9 +21,17 @@ function Theme() {
   }
   useEffect(() => {
     const el = ref.current!;
-    el.value = localStorage.getItem("theme") || "System";
+    let theme;
+    try {
+      theme = localStorage.getItem("theme")?.toLowerCase();
+    } catch {
+      // Storage may be disabled. Keep the system default.
+    }
+    el.value =
+      theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System";
     const media = matchMedia("(prefers-color-scheme:dark)");
     const update = () => set(el.value);
+    update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
@@ -34,8 +42,12 @@ function Theme() {
       aria-label="Theme"
       defaultValue="System"
       onChange={(e) => {
-        localStorage.setItem("theme", e.target.value);
         set(e.target.value);
+        try {
+          localStorage.setItem("theme", e.target.value);
+        } catch {
+          // The selection still applies for this page.
+        }
       }}
     >
       {["Light", "Dark", "System"].map((v) => (
@@ -65,6 +77,8 @@ export function Studio({
     [error, fail] = useState("");
   const game = gameFor(slug ?? "");
   const sequence = useRef(0);
+  const queue = useRef<Promise<boolean> | null>(null);
+  const confirmed = useRef(initial);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -73,13 +87,17 @@ export function Studio({
       }
     }
     async function refresh() {
-      if (busy || document.hidden) return;
+      if (queue.current || document.hidden) return;
       const id = ++sequence.current;
       try {
         const res = await fetch("/api/games/progress", { cache: "no-store" });
         if (!res.ok) throw Error();
         const data = await res.json();
-        if (id === sequence.current) setArchive(data);
+        if (id === sequence.current) {
+          confirmed.current = data;
+          setArchive(data);
+          fail("");
+        }
       } catch {
         if (id === sequence.current)
           fail("Could not sync. Reload to try again.");
@@ -93,26 +111,47 @@ export function Studio({
       window.removeEventListener("focus", refresh);
       clearInterval(timer);
     };
-  }, [busy]);
-  async function send(path: string, data: unknown, method = "POST") {
-    if (busy || !owner) return;
-    sequence.current++;
-    working(true);
-    fail("");
-    try {
-      const response = await fetch("/api/games/" + path, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw Error();
-      setArchive(await response.json());
-      show("");
-    } catch {
-      fail("Save could not be confirmed. Reload and check your session.");
-    } finally {
-      working(false);
+  }, []);
+
+  // Apply taps immediately, but send them in order. Only the tail of the
+  // queue can replace the optimistic view with the server's archive.
+  function send(path: string, data: Progress, patchSlug?: string) {
+    if (!owner || (!patchSlug && queue.current)) return Promise.resolve(false);
+    const id = ++sequence.current;
+    if (patchSlug) {
+      setArchive((prev) => ({
+        ...prev,
+        [patchSlug]: apply(patchSlug, prev[patchSlug], data, "patch"),
+      }));
     }
+    if (!queue.current) fail("");
+    working(true);
+    const previous = queue.current;
+    async function save() {
+      await previous;
+      try {
+        const response = await fetch("/api/games/" + path, {
+          method: patchSlug ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) throw Error();
+        confirmed.current = await response.json();
+        if (!patchSlug) show((current) => (current === modal ? "" : current));
+        return true;
+      } catch {
+        fail("Save could not be confirmed. Reload and check your session.");
+        return false;
+      } finally {
+        if (id === sequence.current) {
+          setArchive(confirmed.current);
+          queue.current = null;
+          working(false);
+        }
+      }
+    }
+    queue.current = save();
+    return queue.current;
   }
   function download(all = false) {
     const url = URL.createObjectURL(
@@ -234,8 +273,8 @@ export function Studio({
             find={find}
             p={archive[game.slug]}
             owner={owner}
-            disabled={!owner || busy}
-            save={(delta) => send(game.slug + "/progress", delta, "PATCH")}
+            disabled={!owner}
+            save={(delta) => send(game.slug + "/progress", delta, game.slug)}
           />
         ) : (
           <Hub
@@ -258,7 +297,8 @@ export function Studio({
           ) : modal === "Import Code" ? (
             <Import
               archive={archive}
-              owner={owner && !busy}
+              owner={owner}
+              saving={busy}
               commit={(raw, mode) => send("import", { raw, mode })}
             />
           ) : modal === "Reset progress" ? (

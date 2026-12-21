@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ALL_FAIRY_FEES } from "@/lib/games/data/temple";
 import { QUADRANTS } from "@/lib/games/data/continent";
 import { mutagens, skills, snapshot } from "@/lib/games/data/witcher";
@@ -5,7 +6,7 @@ import type { Progress } from "@/lib/games/model";
 
 export type Controls = {
   p: Progress;
-  save: (p: Progress) => void;
+  save: (p: Progress) => Promise<boolean>;
   disabled: boolean;
   owner: boolean;
 };
@@ -107,41 +108,54 @@ export function fee(p: Progress, id: string) {
   );
 }
 export function Snapshot({ p, disabled, owner, save }: Controls) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  function field(key: string) {
+    const current = String(p[key] ?? "");
+    return {
+      name: key,
+      disabled: disabled || saving,
+      value: draft[key] ?? current,
+      onChange: (
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+      ) => {
+        const value = e.target.value;
+        setDraft((prev) => {
+          const next = { ...prev, [key]: value };
+          if (value === current) delete next[key];
+          return next;
+        });
+      },
+    };
+  }
   return (
     <details className="panel" open>
       <summary className="panel-head">Character Snapshot · Public</summary>
       <form
         className="fields inset"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          save(
-            Object.fromEntries(
-              Object.entries(snapshot).map(([key, bound]) => [
-                key,
-                typeof bound === "number"
-                  ? Number(data.get(key))
-                  : String(data.get(key)),
-              ]),
-            ),
-          );
+          if (saving || disabled) return;
+          const changes: Progress = {};
+          for (const [key, bound] of Object.entries(snapshot)) {
+            if (key in draft)
+              changes[key] =
+                typeof bound === "number" ? Number(draft[key]) : draft[key];
+          }
+          setSaving(true);
+          if (await save(changes)) setDraft({});
+          setSaving(false);
         }}
       >
         {Object.entries(snapshot).map(([key, bound]) => (
           <label key={key}>
             {key}
             {bound === "notes" ? (
-              <textarea
-                disabled={disabled}
-                name={key}
-                maxLength={3000}
-                defaultValue={p[key]}
-              />
+              <textarea {...field(key)} maxLength={3000} />
             ) : (
               <input
-                disabled={disabled}
-                name={key}
-                defaultValue={p[key]}
+                {...field(key)}
                 type={typeof bound === "number" ? "number" : "text"}
                 min={0}
                 max={typeof bound === "number" ? bound : undefined}
@@ -151,7 +165,10 @@ export function Snapshot({ p, disabled, owner, save }: Controls) {
           </label>
         ))}
         {owner && (
-          <button className="btn-sm btn-accent" disabled={disabled}>
+          <button
+            className="btn-sm btn-accent"
+            disabled={disabled || saving || !Object.keys(draft).length}
+          >
             Save snapshot
           </button>
         )}

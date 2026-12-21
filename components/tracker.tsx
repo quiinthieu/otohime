@@ -324,7 +324,7 @@ export function TrackerView({
       )}
       {key === "skills" && <Build {...controls} />}
       {key === "loot" && !query && category === "All" && (
-        <Snapshot key={JSON.stringify(p)} {...controls} />
+        <Snapshot {...controls} />
       )}
       {!!items.length && !groups.length && (
         <p>No results. Try another filter or search.</p>

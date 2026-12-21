@@ -16,7 +16,10 @@ import { empty, gameFor } from "./registry";
 
 export async function readArchive() {
   const archive = empty();
-  for (const row of await db.select().from(gameProgress)) {
+  const rows = await db
+    .select({ gameSlug: gameProgress.gameSlug, progress: gameProgress.progress })
+    .from(gameProgress);
+  for (const row of rows) {
     if (gameFor(row.gameSlug))
       archive[row.gameSlug] = validate(row.gameSlug, row.progress);
   }

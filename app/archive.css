@@ -915,13 +915,132 @@ dialog > .panel-head {
   margin: 8vh auto;
   padding: 16px;
 }
-.auth .grid,
-.auth p,
-.auth h2 {
-  margin-top: 14px;
+/* Layout shared by sign-in, recovery and account forms. */
+.auth .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth .flex {
+  display: flex;
+}
+.auth .flex-wrap {
+  flex-wrap: wrap;
+}
+.auth .items-center {
+  align-items: center;
+}
+.auth .justify-between {
+  justify-content: space-between;
+}
+.auth .justify-items-start {
+  justify-items: start;
+}
+.auth .flex-1 {
+  flex: 1;
+}
+.auth .min-w-0 {
+  min-width: 0;
+}
+.auth .gap-3 {
+  gap: 12px;
+}
+.auth .gap-4 {
+  gap: 16px;
+}
+.auth .gap-6 {
+  gap: 24px;
+}
+.auth .p-5 {
+  padding: 20px;
+}
+.auth .py-3 {
+  padding-block: 12px;
+}
+.auth .mt-2 {
+  margin-top: 8px;
+}
+.auth .mt-6 {
+  margin-top: 24px;
+}
+.auth .divide-y {
+  list-style: none;
+}
+.auth .divide-y > * + * {
+  border-top: 1px solid var(--border);
+}
+.auth .card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.auth .caption {
+  font-size: 16px;
+}
+.auth .font-bold {
+  font-weight: 700;
+}
+.auth .text-sm,
+.auth .hint,
+.auth .field-error {
+  font-size: 13px;
+}
+.auth .text-muted,
+.auth .hint {
+  color: var(--ink-2);
+}
+.auth .hint,
+.auth .field-error {
+  margin-top: 6px;
+}
+.auth .field-error,
+.auth .alert {
+  color: var(--danger);
+}
+.auth .field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.auth .alert {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+}
+.auth [data-tone="ok"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.auth .badge {
+  border-radius: 5px;
+  border: 1px solid var(--accent-border);
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.auth .skeleton {
+  background: var(--surface-2);
+  border-radius: 6px;
+}
+.auth .h-5 {
+  height: 20px;
+}
+.auth .h-40 {
+  height: 160px;
+}
+.auth .h-64 {
+  height: 256px;
+}
+.auth .w-1\/2 {
+  width: 50%;
+}
+.auth .max-w-sm {
+  max-width: 384px;
+}
+.auth .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .auth input[type="checkbox"] {
-  display: inline-block;
+  margin: 0;
+}
+.auth .field.pr-20 {
+  padding-right: 80px;
 }
 .auth .relative {
   position: relative;
@@ -929,15 +1048,23 @@ dialog > .panel-head {
 .auth .reveal {
   position: absolute;
   right: 10px;
-  top: 8px;
+  inset-block: 0;
 }
 .auth .link,
-.reveal {
+.auth .reveal {
   background: transparent;
   border: none;
   color: var(--accent);
 }
+.auth .link.text-ink {
+  color: var(--ink);
+  text-decoration: underline;
+}
 .auth .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 9px 14px;
   border-radius: 6px;
   border: 1px solid var(--border);
