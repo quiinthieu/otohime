@@ -22,7 +22,7 @@
   --danger: #c53030;
   --danger-soft: #feeaea;
   --blue: #1d6fa5;
-  --gold: #a67614;
+  --gold: #8a610e;
   --track: #e6eaef;
   --sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue",
@@ -837,7 +837,7 @@ dialog > .panel-head {
 }
 .filters {
   position: sticky;
-  top: 53px;
+  top: 59px; /* 58px navigation plus the bottom border */
   background: var(--bg);
   padding: 12px 0;
   z-index: 5;
@@ -1166,7 +1166,6 @@ dialog > .panel-head {
     min-width: 0;
   }
   .filters {
-    top: 52px;
     font-size: 12px;
   }
   .seg-item {
@@ -1639,6 +1638,10 @@ html.dark .btn-glow:hover {
   }
 }
 @media (max-width: 820px) {
+  .filters {
+    position: static;
+    top: auto;
+  }
   .topbar-inner {
     flex-wrap: wrap;
     padding: 10px 16px 6px;

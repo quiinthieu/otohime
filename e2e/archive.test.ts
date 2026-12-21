@@ -121,6 +121,22 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           path,
         );
         if (path !== paths[0]) {
+          const filters = await page.locator(".filters").evaluate((el) => {
+            const header = document.querySelector(".topbar")!;
+            window.scrollBy(0, el.getBoundingClientRect().bottom + 100);
+            const { top, bottom } = el.getBoundingClientRect();
+            const headerBottom = header.getBoundingClientRect().bottom;
+            const position = getComputedStyle(el).position;
+            window.scrollTo(0, 0);
+            return { top, bottom, headerBottom, position };
+          });
+          if (width === 390) {
+            assert.equal(filters.position, "static");
+            assert.ok(filters.bottom <= 0, "Filters should scroll out of view");
+          } else {
+            assert.equal(filters.position, "sticky");
+            assert.equal(filters.top, filters.headerBottom);
+          }
           assert.ok(await page.locator(".entry input").first().isDisabled());
           await page.getByLabel("Search tracker").fill("abcdef-no-match");
           await page.getByText(/No results/).waitFor();

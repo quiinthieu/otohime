@@ -74,6 +74,14 @@ test("observatory destinations, search, pipeline and reading", async (t) => {
           }
         }
         if (path === "/") {
+          if (theme === "light") {
+            const notes = page.locator('.dest-card[href="/notes"] b');
+            assert.equal(
+              await notes.evaluate((el) => getComputedStyle(el).color),
+              "rgb(138, 97, 14)",
+              "Use the accessible light gold for small Notes text",
+            );
+          }
           const body = await page.locator("body").innerText();
           assert.doesNotMatch(
             body,
