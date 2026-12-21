@@ -24,7 +24,7 @@ export default async function Note({ params }: PageProps<"/notes/[slug]">) {
         <Link className="index pigment" href="/notes">
           ← All notes
         </Link>
-        <article className="knot">
+        <article>
           <h1 className="hero-title">{note.title}</h1>
           <time className="index">{note.date}</time>
           <p>{note.body}</p>

@@ -146,6 +146,8 @@ nav {
   gap: 14px;
 }
 .topbar-inner .utilities > * {
+  display: inline-flex;
+  align-items: center;
   font: inherit;
   white-space: nowrap;
   color: inherit;
@@ -749,6 +751,7 @@ h2.knot {
   .room a,
   .room:nth-child(odd) a {
     display: block;
+    justify-self: auto;
     max-width: none;
     text-align: left;
   }

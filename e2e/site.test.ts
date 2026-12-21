@@ -139,6 +139,26 @@ async function checkHome(page: Page, width: number) {
   }
 }
 
+test("all four rooms align with the introduction at 899px", async (t) => {
+  const browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--mute-audio"],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    baseURL,
+    viewport: { width: 899, height: 920 },
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const left = await page
+    .locator(".introduction h1")
+    .evaluate((el) => el.getBoundingClientRect().left);
+  const rooms = await page
+    .locator(".room a")
+    .evaluateAll((links) => links.map((el) => el.getBoundingClientRect().left));
+  assert.deepEqual(rooms, [left, left, left, left]);
+});
+
 test("observatory destinations, search, pipeline and reading", async (t) => {
   const browser = await chromium.launch({
     channel: "chrome",

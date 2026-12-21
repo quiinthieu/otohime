@@ -11,6 +11,9 @@ function luminance([r, g, b]: number[]) {
 // Keep layout, washes, grain and translucent surfaces intact. Sample the
 // actual background under each line of text with just the glyphs hidden.
 export async function checkContrast(page: Page) {
+  await page.getByRole("button", { name: "Global search" }).press("Tab");
+  const theme = page.getByLabel("Theme");
+  assert.ok(await theme.evaluate((el) => el.matches(":focus-visible")));
   const probes = await page.evaluate(async () => {
     await document.fonts.ready;
     const probes: {
@@ -20,6 +23,31 @@ export async function checkContrast(page: Page) {
       color: string;
       label: string;
     }[] = [];
+    // A native select paints its current option outside the text ranges.
+    const select = document.querySelector("select:focus-visible")!;
+    const box = select.getBoundingClientRect();
+    const selectStyle = getComputedStyle(select);
+    if (
+      selectStyle.outlineStyle === "none" ||
+      !parseFloat(selectStyle.outlineWidth)
+    )
+      throw new Error("Missing keyboard focus outline on the theme selector");
+    probes.push(
+      {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        kind: "normal",
+        color: selectStyle.color,
+        label: "Theme",
+      },
+      {
+        x: box.left + box.width / 2,
+        y: box.top - parseFloat(selectStyle.outlineOffset) - 1,
+        kind: "ui",
+        color: selectStyle.outlineColor,
+        label: "Theme focus ring",
+      },
+    );
     const range = document.createRange();
     const walker = document.createTreeWalker(
       document.body,
@@ -84,6 +112,8 @@ export async function checkContrast(page: Page) {
     }
     return probes;
   });
+  // Measure the background beneath the ring without the outline itself.
+  await theme.blur();
   const { data, info } = await sharp(
     await page.screenshot({
       fullPage: true,

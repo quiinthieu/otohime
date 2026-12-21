@@ -631,6 +631,7 @@ dialog .g-meta {
 
 .auth .btn-primary {
   background: var(--sage);
+  border-color: var(--sage);
   color: var(--paper);
 }
 .auth .btn:not(.btn-primary) {

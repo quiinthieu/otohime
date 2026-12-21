@@ -73,7 +73,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         <Suspense fallback={<div className="topbar-inner" />}>
           <Header />
         </Suspense>
-        <Suspense fallback={<main className="wrap">Opening archive…</main>}>
+        <Suspense
+          fallback={<main className="reading-page">Opening archive…</main>}
+        >
           <SiteContent>{children}</SiteContent>
         </Suspense>
       </body>
