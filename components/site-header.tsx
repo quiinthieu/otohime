@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -57,6 +57,13 @@ function Theme() {
     </select>
   );
 }
+// Next preserves inactive routes under Activity. Drop that DOM at the
+// home boundary so even hidden tracker links and progress stay off Bio.
+export function SiteContent({ children }: { children: ReactNode }) {
+  const home = usePathname() === "/";
+  return <Fragment key={home ? "home" : "inner"}>{children}</Fragment>;
+}
+
 export function SiteHeader({
   signedIn,
   pages,
@@ -80,8 +87,7 @@ export function SiteHeader({
     <header className="topbar">
       <div className="topbar-inner">
         <Link className="brand" href="/">
-          <span className="logo-sq">乙</span>
-          <span className="brand-name">otohime</span>
+          Otohime<span> · 35.6° N</span>
         </Link>
         <nav aria-label="Main">
           {sections.map(({ href, title }) => (
@@ -99,37 +105,43 @@ export function SiteHeader({
             </Link>
           ))}
         </nav>
-        <button
-          className="kbd-search"
-          aria-label="Global search"
-          onClick={() => setSearching(true)}
-        >
-          <span className="desktop">Search</span>
-          <span className="kbd">⌘K</span>
-        </button>
-        <Theme />
-        {signedIn ? (
-          <>
-            <Link className="btn-sm" href="/account">
-              Account
-            </Link>
-            <SignOut />
-          </>
-        ) : (
-          <Link
-            className="btn-sm"
-            href={
-              path === "/sign-in" || path === "/"
-                ? "/sign-in"
-                : "/sign-in?next=" + encodeURIComponent(path)
-            }
+        <div className="utilities">
+          <button
+            className="kbd-search"
+            aria-label="Global search"
+            onClick={() => setSearching(true)}
           >
-            Sign In
-          </Link>
-        )}
+            <span className="desktop">Search</span>
+            <span className="kbd">⌘K</span>
+          </button>
+          <Theme />
+          {signedIn ? (
+            <>
+              <Link className="btn-sm" href="/account">
+                Account
+              </Link>
+              <SignOut />
+            </>
+          ) : (
+            <Link
+              className="btn-sm"
+              href={
+                path === "/sign-in" || path === "/"
+                  ? "/sign-in"
+                  : "/sign-in?next=" + encodeURIComponent(path)
+              }
+            >
+              Sign In
+            </Link>
+          )}
+        </div>
       </div>
       {searching && (
-        <SearchDialog pages={pages} close={() => setSearching(false)} />
+        <SearchDialog
+          includeGames={path !== "/"}
+          pages={pages}
+          close={() => setSearching(false)}
+        />
       )}
     </header>
   );

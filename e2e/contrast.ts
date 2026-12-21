@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import sharp from "sharp";
+
+function luminance([r, g, b]: number[]) {
+  const linear = (n: number) =>
+    n <= 10.31475 ? n / 3294.6 : ((n / 255 + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+// Keep layout, washes, grain and translucent surfaces intact. Sample the
+// actual background under each line of text with just the glyphs hidden.
+export async function checkContrast(page: Page) {
+  const probes = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const probes: {
+      x: number;
+      y: number;
+      kind: "normal" | "large" | "ui";
+      color: string;
+      label: string;
+    }[] = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const el = node.parentElement;
+      if (
+        !el ||
+        !node.textContent?.trim() ||
+        el.closest("script,style,option,svg,.sr-only,[hidden]")
+      )
+        continue;
+      const style = getComputedStyle(el);
+      const clip = el
+        .closest(".scroll,.stations,.seg,.pills")
+        ?.getBoundingClientRect();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (
+          !rect.width ||
+          !rect.height ||
+          rect.left < 0 ||
+          rect.right > innerWidth ||
+          (clip && (rect.bottom > clip.bottom || rect.right > clip.right))
+        )
+          continue;
+        const large =
+          parseFloat(style.fontSize) >=
+          (Number(style.fontWeight) >= 700 ? 18.67 : 24);
+        for (const fraction of [0.15, 0.5, 0.85])
+          probes.push({
+            x: rect.x + rect.width * fraction,
+            y: rect.y + rect.height / 2,
+            kind: large ? "large" : "normal",
+            color: style.color,
+            label: node.textContent.slice(0, 40),
+          });
+      }
+    }
+    for (const el of document.querySelectorAll(
+      "input,button,.status-chip,.track,.nav-item[aria-current]",
+    )) {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      const fill = el.querySelector(".fill");
+      const active = el.hasAttribute("aria-current");
+      if (!rect.width || (!active && !fill && !parseFloat(style.borderWidth)))
+        continue;
+      probes.push({
+        x: rect.left + rect.width / 2,
+        y: rect.top - 2,
+        kind: "ui",
+        color: active
+          ? style.textDecorationColor
+          : fill
+            ? getComputedStyle(fill).backgroundColor
+            : style.borderColor,
+        label: el.className || el.tagName,
+      });
+    }
+    return probes;
+  });
+  const { data, info } = await sharp(
+    await page.screenshot({
+      fullPage: true,
+      scale: "css",
+      style:
+        "* { -webkit-text-fill-color:transparent!important; text-decoration-color:transparent!important }",
+    }),
+  )
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const min = { normal: Infinity, large: Infinity, ui: Infinity };
+  for (const { x, y, kind, color, label } of probes) {
+    const offset = (Math.floor(y) * info.width + Math.floor(x)) * 3;
+    const a = luminance(color.match(/[\d.]+/g)!.map(Number));
+    const b = luminance([...data.subarray(offset, offset + 3)]);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    assert.ok(
+      ratio >= (kind === "normal" ? 4.5 : 3),
+      page.url() +
+        " " +
+        label +
+        " " +
+        color +
+        " ratio " +
+        ratio +
+        " at " +
+        x +
+        "," +
+        y,
+    );
+    min[kind] = Math.min(min[kind], ratio);
+  }
+  assert.ok(
+    Number.isFinite(min.normal) &&
+      Number.isFinite(min.large) &&
+      Number.isFinite(min.ui),
+  );
+  console.log(
+    page.url(),
+    page.viewportSize()?.width,
+    (await page.locator("html.dark").count()) ? "dark" : "light",
+    min,
+  );
+}

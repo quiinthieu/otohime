@@ -10,6 +10,8 @@ import {
   progress,
 } from "@/lib/pipeline";
 
+const stations = ["Source", "Queue", "Warehouse", "Dashboard"];
+
 export function Pipeline() {
   const [state, dispatch] = useReducer(pipeline, initialPipeline);
   const stats = counters(state);
@@ -24,9 +26,9 @@ export function Pipeline() {
   }, [stats.busy]);
 
   return (
-    <section className="simulation" aria-label="Pipeline simulation">
+    <section className="simulation knot" aria-label="Pipeline simulation">
       <div className="game-bar">
-        <h2>Pipeline simulation</h2>
+        <h2 className="index">03 · Interactive streaming pipeline simulator</h2>
         <button
           className="btn-sm btn-accent"
           disabled={stats.lag >= CAP}
@@ -53,17 +55,36 @@ export function Pipeline() {
         queue fill.
       </p>
       <svg viewBox="0 0 600 76" aria-hidden="true">
-        <path d="M60 36H540" stroke="var(--orbit-hi)" strokeDasharray="4 3" />
+        <path d="M60 36H540" stroke="var(--gold)" strokeDasharray="4 3" />
         {[0, 1, 2, 3].map((i) => (
           <g key={i} transform={`translate(${60 + i * 160} 36)`}>
-            <circle
-              r="30"
+            <rect
+              x="-58"
+              y="-29"
+              width="116"
+              height="58"
+              rx="2"
               stroke={
-                state.paused && i === 1 ? "var(--gold)" : "var(--orbit-hi)"
+                state.paused && i === 1
+                  ? "var(--muted)"
+                  : [
+                      "var(--sage)",
+                      "var(--lavender)",
+                      "var(--gold)",
+                      "var(--plum)",
+                    ][i]
               }
-              fill="var(--bg)"
+              fill="var(--paper)"
             />
-            <circle r="24" stroke="var(--orbit)" fill="var(--surface)" />
+            <text
+              x="0"
+              y="-14"
+              textAnchor="middle"
+              fontSize="11"
+              fill="var(--ink)"
+            >
+              {stations[i]}
+            </text>
           </g>
         ))}
         {state.packets.map((packet) => {
@@ -77,21 +98,20 @@ export function Pipeline() {
             <circle
               key={packet.id}
               cx={moving ? x : x + ((slot % 6) - 2.5) * 6}
-              cy={moving ? 36 : 24 + Math.floor(slot / 6) * 5}
+              cy={moving ? 36 : 30 + Math.floor(slot / 6) * 5}
               r={moving ? 4 : 2.3}
-              fill="var(--accent)"
+              fill="var(--sage)"
             />
           );
         })}
-        <text x="540" y="42" textAnchor="middle" fill="var(--accent)">
+        <text x="540" y="42" textAnchor="middle" fill="var(--sage)">
           {stats.shown}
         </text>
       </svg>
       <div className="stations">
-        <span>Source</span>
-        <span>Queue</span>
-        <span>Warehouse</span>
-        <span>Dashboard</span>
+        {stations.map((name) => (
+          <span key={name}>{name}</span>
+        ))}
       </div>
       <output>
         Sent {stats.emitted} · Queue {stats.queued} · Lag {stats.lag} · Shown{" "}

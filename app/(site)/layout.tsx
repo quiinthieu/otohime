@@ -1,10 +1,30 @@
+import "../atelier.css";
 import "../archive.css";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { getSession } from "@/lib/dal";
-import { SiteHeader } from "@/components/site-header";
+import { SiteContent, SiteHeader } from "@/components/site-header";
 import { site } from "@/content/site";
 import { sections, editions } from "@/content/sections";
+
+import { Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
+
+const serif = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--display",
+});
+const sans = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--body",
+});
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--index",
+});
 
 const pages = [
   ...sections.map((p) => ({ ...p, group: "Section" })),
@@ -39,7 +59,11 @@ const initTheme = `(() => {
 })();`;
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={[serif.variable, sans.variable, mono.variable].join(" ")}
+      suppressHydrationWarning
+    >
       <head>
         {/* Match the independent exhibit layouts before the first paint. */}
         <style>{"@view-transition{navigation:auto;types:hop}"}</style>
@@ -50,7 +74,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Header />
         </Suspense>
         <Suspense fallback={<main className="wrap">Opening archive…</main>}>
-          {children}
+          <SiteContent>{children}</SiteContent>
         </Suspense>
       </body>
     </html>

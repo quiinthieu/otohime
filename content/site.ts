@@ -42,6 +42,10 @@ export const site = {
       tags: ["data-engineering", "backfills", "idempotency"],
       date: "2026-10-12",
       title: "Backfills are a feature",
+      paragraphs: [
+        "When every partition overwrite is deterministic and bounded by an explicit contract, replaying history stops feeling like an incident response and starts behaving like a normal deploy.",
+        "The quiet payoff is trust. Engineers iterate on definitions without fearing irreversible drift, and analysts know yesterday’s chart matches tomorrow’s recomputation down to the last decimal.",
+      ],
       body: "Two years of events, replayed in an afternoon, because the jobs were idempotent from day one.",
     },
     {

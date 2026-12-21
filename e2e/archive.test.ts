@@ -370,7 +370,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await studio(page, paths[0]);
   for (const raw of codes) {
     await page
-      .getByRole("button", { name: "Import Code", exact: true })
+      .getByRole("button", { name: "Import Gemini backup", exact: true })
       .click();
     await page.locator("textarea").fill(raw);
     if (raw === codes[0]) {

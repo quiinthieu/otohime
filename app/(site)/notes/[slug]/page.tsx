@@ -1,3 +1,4 @@
+import { ReadingPage } from "@/components/colophon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { site } from "@/content/site";
@@ -18,16 +19,21 @@ export async function generateMetadata({ params }: PageProps<"/notes/[slug]">) {
 export default async function Note({ params }: PageProps<"/notes/[slug]">) {
   const note = await getNote(params);
   return (
-    <main className="observatory reading">
-      <Link className="coord" href="/notes">
-        ← All notes
-      </Link>
-      <article>
-        <h1 className="hero-title">{note.title}</h1>
-        <time className="dc-idx">{note.date}</time>
-        <p>{note.body}</p>
-        <small>{note.tags.join(" · ")}</small>
-      </article>
-    </main>
+    <ReadingPage>
+      <main className="notes">
+        <Link className="index pigment" href="/notes">
+          ← All notes
+        </Link>
+        <article className="knot">
+          <h1 className="hero-title">{note.title}</h1>
+          <time className="index">{note.date}</time>
+          <p>{note.body}</p>
+          {note.paragraphs?.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+          <small>{note.tags.join(" · ")}</small>
+        </article>
+      </main>
+    </ReadingPage>
   );
 }

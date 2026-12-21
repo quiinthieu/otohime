@@ -195,7 +195,7 @@ export function TrackerView({
         : [];
   return (
     <>
-      <div className="mode-bar">
+      <div className="mode-bar knot">
         <div className="seg">
           {game.tabs.map((t) => (
             <Link
@@ -329,7 +329,7 @@ export function TrackerView({
       {!!items.length && !groups.length && (
         <p>No results. Try another filter or search.</p>
       )}
-      <div className={upgrade ? "upgrade-grid" : ""}>
+      <div className={upgrade ? "upgrade-grid knot" : "checklist knot"}>
         {groups.map((group) => {
           const rows = filtered.filter((i) => i.group === group),
             all = items.filter((i) => i.group === group);
@@ -423,7 +423,7 @@ export function TrackerView({
                   <EntryRow
                     key={item.id}
                     item={item}
-                    filter={key === "loot"}
+                    filter={key === "loot" || key === "gear"}
                     {...controls}
                   />
                 ))

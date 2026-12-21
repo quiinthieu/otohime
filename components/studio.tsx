@@ -94,12 +94,11 @@ export function Studio({
     queue.current = save();
     return queue.current;
   }
-  function download(all = false) {
+  function download() {
     const url = URL.createObjectURL(
-      new Blob(
-        [exportCode(!all && slug ? { [slug]: archive[slug] } : archive)],
-        { type: "application/json" },
-      ),
+      new Blob([exportCode(slug ? { [slug]: archive[slug] } : archive)], {
+        type: "application/json",
+      }),
     );
     const a = document.createElement("a");
     a.href = url;
@@ -125,11 +124,16 @@ export function Studio({
   );
   return (
     <>
-      <main className="wrap">
+      <main className="archive">
         <div className="game-bar">
-          {navigation}
+          {game ? (
+            navigation
+          ) : (
+            <span className="index pigment">
+              Room 04 · Personal collector archive
+            </span>
+          )}
           <span className="status-chip" role="status">
-            <span className={"dot " + (owner ? "dot-ok" : "dot-ro")} />
             {owner
               ? busy
                 ? "Saving…"
@@ -138,27 +142,22 @@ export function Studio({
                   : "Owner · Synced"
               : "Public Read-Only"}
           </span>
-          <button className="btn-sm" onClick={openImport}>
-            Import Code
-          </button>
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="page-head">
           <div>
-            <h1 className="page-title">
-              {game?.name ?? "Game Progress Archive"}
-            </h1>
+            <h1 className="page-title">{game?.name ?? "Games Archive"}</h1>
             <p className="page-sub">
               {game?.meta ??
-                "Active playthroughs · Checklists, collections and missable quests"}
+                "Long-form playthrough checklists backed by Neon PostgreSQL — public read-only viewing with owner-only edits."}
             </p>
           </div>
           <div className="actions">
-            <button className="btn-sm" onClick={() => download()}>
+            <button className="btn-sm" onClick={download}>
               {game ? "Export JSON" : "Export All JSON"}
             </button>
-            <button className="btn-sm btn-accent" onClick={openImport}>
-              + Import Gemini Code
+            <button className="btn-sm" onClick={openImport}>
+              Import Gemini backup
             </button>
           </div>
         </div>
@@ -174,12 +173,7 @@ export function Studio({
             save={(delta) => send(game.slug + "/progress", delta, game.slug)}
           />
         ) : (
-          <Hub
-            archive={archive}
-            owner={owner}
-            openImport={openImport}
-            exportAll={() => download(true)}
-          />
+          <Hub archive={archive} />
         )}
         {owner && game && (
           <button className="btn-sm" onClick={() => show("Reset progress")}>
