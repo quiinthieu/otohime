@@ -212,3 +212,10 @@ export const kintsugiUsage = pgTable("kintsugi_usage", {
   count: integer("count").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, table => [check("kintsugi_usage_count_check", sql`${table.count} between 0 and 1000`)]);
+
+export const gameProgress = pgTable("game_progress", {
+  gameSlug: text("game_slug").primaryKey(),
+  progress: jsonb("progress").$type<Record<string, number | string>>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedByUserId: text("updated_by_user_id").references(() => user.id, { onDelete: "set null" }),
+});
