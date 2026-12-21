@@ -1,4 +1,4 @@
-import { RisoText } from "@/components/riso-heading";
+
 import {
   PasswordForm,
   ProfileForm,
@@ -14,10 +14,6 @@ import { headers } from "next/headers";
 import { ViewTransition } from "react";
 
 export const metadata: Metadata = {
-  openGraph: {
-    images: [{ url: "/og?title=Account&path=%2Faccount", width: 1200, height: 630, alt: "Account, stamped on paper by otohime.dev" }],
-  },
-  twitter: { card: "summary_large_image" },
   title: "Account",
 };
 
@@ -33,15 +29,15 @@ export default async function AccountPage() {
           Account
         </FigTitle>
         <section className="card grid gap-4 p-5">
-          <h2 className="caption"><RisoText>Profile</RisoText></h2>
+          <h2 className="caption">Profile</h2>
           <ProfileForm name={user.name} />
         </section>
         <section className="card grid gap-4 p-5">
-          <h2 className="caption"><RisoText>Password</RisoText></h2>
+          <h2 className="caption">Password</h2>
           <PasswordForm />
         </section>
         <section className="card grid gap-4 p-5">
-          <h2 className="caption"><RisoText>Sessions</RisoText></h2>
+          <h2 className="caption">Sessions</h2>
           {sessions ? (
             <SessionList
               sessions={sessions}

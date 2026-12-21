@@ -581,3 +581,14 @@ export const ALL_FAIRY_FEES = [
     "typical": "Outside Ganondorf's Castle (Double Defense — Adult)"
   }
 ];
+
+export const rupees = [
+  "Quick Child Link Rupee Guide",
+  "Bottled Bugs · 20R each · Cut grass or lift rocks in Kakariko/Hyrule Field; sell to the buyer beside Castle Town's Bombchu Bowling Alley.",
+  "Bottled Fish · 30R each · Scoop in Zora's Domain shallow pool; sell to the same Castle Town buyer.",
+  "Shooting Gallery · 20–30R win · Castle Town (10R entry). Repeatable; also awards a Deku Seed Bag upgrade.",
+  "Hyrule Castle Expert Target Game · 30R / win · Repeatable early-game Rupee source for Child Link.",
+  "Bunny Hood Sale · 200R (once) · Sell to the Running Man in Hyrule Field. Get the Adult's Wallet (500R) at 10 Skulltulas first!",
+  "Stalchildren (Night) · 20R clusters · Hyrule Field at night; larger Stalchildren drop Red Rupee (20R) clusters.",
+  "Optional amiibo Note: After reaching Hyrule Field, enable amiibo via + → System → Options → amiibo. Any Zelda-series figure grants a random daily supply drop—Rupees are not guaranteed, so treat it as a bonus top-up rather than a farm."
+];

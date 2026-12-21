@@ -1,65 +1,22 @@
-import type { Metadata, Viewport } from "next";
-import { PocketTerminalLoader } from "@/components/pocket-terminal-loader";
-import { site } from "@/content/site";
-import { bootScript } from "@/lib/boot";
-import { pondPrintScript } from "@/lib/pond-print";
-import { seasonScript } from "@/lib/seasons";
-import "./globals.css";
-import "./seasons.css";
-import "./letterpress.css";
-import { AppearanceBoot } from "@/components/appearance-boot";
-import { AppearanceRuntime } from "@/components/appearance-runtime";
-
-export const metadata: Metadata = {
-  // The postmarked card every page shares (app/og/route.tsx); a segment's own opengraph-image file wins.
-  metadataBase: new URL(process.env.SITE_URL ?? "https://otohime.dev"),
-  openGraph: { images: [{ url: "/og", alt: "Otohime, stamped on paper by otohime.dev", width: 1200, height: 630 }] },
-  title: { default: "Otohime", template: "%s · Otohime" },
-  description: `Otohime. ${site.tagline}`,
-  other: { "build-sha": process.env.BUILD_SHA ?? "dev" },
-};
-
-export const viewport: Viewport = {
-  colorScheme: "light dark",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f2efe7" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1915" },
-  ],
-};
-
-// Applies a pinned theme (components/theme-toggle.tsx) before first paint; seasonScript (lib/seasons.ts) pins
-// data-season the same way, from the stored choice or the visitor's clock, so seasons.css tints the first frame.
-const pinTheme = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
-
-// A full load arrives inside the hop's transition, and React's streamed reveal would start its own while the hop
-// is still active, which Chromium skips with an uncaught "Transition was skipped". React waits for
-// document.__reactViewTransition to finish first, so the hop is handed to it until it ends.
-const holdForHop = `addEventListener("pagereveal",function(e){var v=e.viewTransition;if(!v)return;document.__reactViewTransition=v;var c=function(){if(document.__reactViewTransition===v)document.__reactViewTransition=null};v.finished.then(c,c)})`;
-
-// suppressHydrationWarning: the scripts add data-theme, data-season and data-booted (lib/boot.ts: the console already booted
-// this session, so Home shows its menu at once) before React hydrates, and pondPrintScript (lib/pond-print.ts) sets a
-// kept pond print as --pond-print, so the pond's page wears it from the first frame (app/(site)/pond.css).
-export default function RootLayout({ children }: LayoutProps<"/">) {
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { SignOut } from "@/components/sign-out";
+import { getSession } from "@/lib/dal";
+export default async function AccountLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const session = await getSession();
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-      <head>
-        {/* The hop between root layouts crossfades only if this document opts in before its first frame. The copy in
-           globals.css can arrive too late on a first visit (an inline script behind a loading stylesheet), so the opt-in is
-           also parsed with the HTML. */}
-        <style>{"@view-transition{navigation:auto;types:hop}"}</style>
-        <script dangerouslySetInnerHTML={{ __html: holdForHop }} />
-        <script dangerouslySetInnerHTML={{ __html: pinTheme }} />
-        <script dangerouslySetInnerHTML={{ __html: seasonScript }} />
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
-        <script dangerouslySetInnerHTML={{ __html: pondPrintScript }} />
-        <AppearanceBoot root="site" />
-      </head>
-      <body className="min-h-full">
-        {/* "/" or Cmd/Ctrl-K opens the Pocket Terminal (components/pocket-terminal.tsx, its own chunk). */}
-        <PocketTerminalLoader />
-        {children}
-        <AppearanceRuntime />
-      </body>
-    </html>
+    <main className="auth">
+      <div className="page-head">
+        <Link className="brand" href="/">
+          <span className="logo-sq">乙</span>otohime / Games
+        </Link>
+        {session && <SignOut />}
+      </div>
+      <section className="panel">{children}</section>
+    </main>
   );
 }

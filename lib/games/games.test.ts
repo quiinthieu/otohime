@@ -160,3 +160,47 @@ test("only Better Auth owners write", () => {
     assert.equal(denied({ user: { role } }), 403);
   assert.equal(denied({ user: { role: "owner" } }), 0);
 });
+
+test("reject malformed OOT preferences, merge stars, replace only Gwent", () => {
+  const full = {
+    checked: {},
+    beans: {},
+    fairyOrder: [],
+    skulltulas: 0,
+    fairyThoughts: 0,
+    scarecrow: [],
+  };
+  for (const extra of [
+    { theme: "pink" },
+    { collapsed: { s9: 1 } },
+    { muted: 3 },
+  ]) {
+    assert.throws(() => parseImport(JSON.stringify({ ...full, ...extra })));
+  }
+  assert.equal(
+    apply(
+      "botw",
+      { "star:hylian-hood": 4 },
+      { "star:hylian-hood": 2 },
+      "merge",
+    )["star:hylian-hood"],
+    4,
+  );
+  const plan = parseImport(
+    JSON.stringify({
+      app: "W3_GWENT_TRACKER",
+      version: 1,
+      collectedIds: ["nr-01"],
+    }),
+  );
+  assert.deepEqual(
+    apply(
+      "witcher-3",
+      { "nr-02": 1, "q-p0-01": 1 },
+      plan.games["witcher-3"],
+      "replace",
+      plan.scope,
+    ),
+    { "nr-01": 1, "q-p0-01": 1 },
+  );
+});

@@ -1,3 +1,4 @@
+import { SECTIONS } from "./data/temple.ts";
 import { gameFor, rules } from "./registry.ts";
 import { keys, type Archive, type Progress } from "./model.ts";
 
@@ -95,6 +96,19 @@ function ootSave(x: Record<string, unknown>): ImportPlan {
           "theme",
         ],
   );
+  if (!short) {
+    for (const flag of ["muted", "bannerDismissed"])
+      if (flag in x) ensure(typeof x[flag] === "boolean");
+    if ("theme" in x)
+      ensure(["system", "dark", "light"].some((theme) => theme === x.theme));
+    if ("collapsed" in x) {
+      const sections = object(
+        x.collapsed,
+        SECTIONS.map((s) => s.id),
+      );
+      ensure(Object.values(sections).every((v) => typeof v === "boolean"));
+    }
+  }
   const p: Progress = {};
   for (const [id, v] of Object.entries(
     object(
