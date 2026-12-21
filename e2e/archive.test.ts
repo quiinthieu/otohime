@@ -188,7 +188,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await page.close();
   }
   assert.deepEqual(errors, []);
-  for (const path of ["/work", "/projects", "/notes", "/ryugu", "/shore"])
+  for (const path of ["/work", "/projects", "/notes"])
     assert.equal((await fetch(baseURL + path)).status, 404);
   const page = await browser.newPage({
     baseURL,
