@@ -13,7 +13,7 @@ for (const url of [baseURL, dbURL])
     ["localhost", "127.0.0.1"].includes(new URL(url).hostname),
     "Use disposable local services only",
   );
-const paths = ["/", "/games/botw", "/games/oot", "/games/witcher-3"];
+const paths = ["/games", "/games/botw", "/games/oot", "/games/witcher-3"];
 const studio = async (page: Page, path: string) => {
   const res = await page.goto(path);
   assert.equal(res?.status(), 200);
@@ -99,7 +99,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     });
     observe(page);
     for (const theme of ["Light", "Dark"]) {
-      await studio(page, "/");
+      await studio(page, paths[0]);
       await page.getByLabel("Theme").selectOption(theme);
       for (const path of paths) {
         await studio(page, path);
@@ -120,7 +120,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           width,
           path,
         );
-        if (path !== "/") {
+        if (path !== paths[0]) {
           assert.ok(await page.locator(".entry input").first().isDisabled());
           await page.getByLabel("Search tracker").fill("abcdef-no-match");
           await page.getByText(/No results/).waitFor();
@@ -147,7 +147,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         const shot =
           width === 1280
             ? theme === "Light"
-              ? "/"
+              ? paths[0]
               : paths[1]
             : theme === "Light"
               ? paths[2]
@@ -175,7 +175,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     );
     assert.ok(await page.locator("html.dark").count());
     await page.keyboard.press("Control+k");
-    await page.getByLabel("Search all games").fill("Meat Skewer");
+    await page.getByLabel("Search the site").fill("Meat Skewer");
     await page
       .getByRole("dialog")
       .getByText("Meat Skewer", { exact: true })
@@ -188,8 +188,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await page.close();
   }
   assert.deepEqual(errors, []);
-  for (const path of ["/work", "/projects", "/notes"])
-    assert.equal((await fetch(baseURL + path)).status, 404);
+
   const page = await browser.newPage({
     baseURL,
     viewport: { width: 1280, height: 900 },
@@ -206,7 +205,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       });
     }
   });
-  await studio(page, "/");
+  await studio(page, paths[0]);
   assert.equal(await page.getByLabel("Theme").inputValue(), "System");
   await page.getByLabel("Theme").selectOption("Dark");
   await page.locator("html.dark").waitFor();
@@ -218,7 +217,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await writes(page, 403);
   await page.context().clearCookies();
   await db.query("update \"user\" set role='owner' where email=$1", [email]);
-  await page.goto("/sign-in", { waitUntil: "networkidle" });
+  await studio(page, paths[1]);
+  await page.getByRole("link", { name: "Sign In" }).click();
+  await page.waitForURL("**/sign-in?next=%2Fgames%2Fbotw");
   const padding = await page
     .locator("[name=password]")
     .evaluate((input) => parseFloat(getComputedStyle(input).paddingRight));
@@ -234,6 +235,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await page.locator("[name=password]").fill(password);
   await page.getByRole("button", { name: /Log in/ }).click();
   await page.getByText("Owner · Synced").waitFor();
+  assert.equal(new URL(page.url()).pathname, paths[1]);
   const clickSave = async (
     name: string,
     role: "button" | "checkbox" = "button",
@@ -349,7 +351,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       { app: "W3_BLADE_OILS_TRACKER", craftedKeys: ["necrophage:superior"] },
     ].map((x) => JSON.stringify({ version: 1, ...x })),
   ];
-  await studio(page, "/");
+  await studio(page, paths[0]);
   for (const raw of codes) {
     await page
       .getByRole("button", { name: "Import Code", exact: true })
@@ -418,7 +420,8 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       fullPage: true,
     });
   await page.getByRole("button", { name: "Sign Out", exact: true }).click();
-  await page.getByText("Public Read-Only", { exact: true }).first().waitFor();
+  await page.waitForURL(baseURL + "/");
+  await page.getByRole("link", { name: "Sign In" }).waitFor();
   await writes(page, 401);
   assert.deepEqual(errors, []);
 });

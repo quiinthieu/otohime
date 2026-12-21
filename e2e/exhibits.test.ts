@@ -6,7 +6,10 @@ import { site } from "../content/site.ts";
 test("each exhibit loads independently and has a way back", async (t) => {
   const baseURL = process.env.BASE_URL!;
   assert.ok(["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
-  const browser = await chromium.launch({ channel: "chrome", args: ["--mute-audio"] });
+  const browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--mute-audio"],
+  });
   t.after(() => browser.close());
   const errors: string[] = [];
   const paths = [...site.projectList.map((p) => p.href), "/zine", "/ryugu"];
@@ -20,8 +23,20 @@ test("each exhibit loads independently and has a way back", async (t) => {
     page.on("response", (r) => {
       if (r.status() >= 400) errors.push(path + " " + r.url());
     });
-    assert.equal((await page.goto(path, { waitUntil: "networkidle" }))?.status(), 200, path);
-    await page.locator('a[href="/"], a[href="/projects"]').first().waitFor({timeout: 5000});
+    await page.goto("/projects", { waitUntil: "networkidle" });
+    const loaded = page.waitForResponse(
+      (r) =>
+        r.request().isNavigationRequest() && new URL(r.url()).pathname === path,
+    );
+    await page.locator(`main a[href="${path}"]`).click();
+    assert.equal((await loaded).status(), 200, path);
+    await page.waitForURL(baseURL + path, { waitUntil: "networkidle" });
+    const back = page.locator('a[href="/"], a[href="/projects"]').first();
+    await back.waitFor({ timeout: 5000 });
+    const target = await back.getAttribute("href");
+    await back.click({ timeout: 5000 });
+    await page.waitForURL(baseURL + target);
+    await page.getByRole("navigation", { name: "Main" }).waitFor();
     await page.close();
   }
   assert.deepEqual(errors, []);

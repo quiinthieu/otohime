@@ -32,7 +32,6 @@ export default function ShorePage() {
             <a className="home-link" href="/">
               otohime.dev
             </a>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a className="home-link" href="/projects">
               <span aria-hidden="true">←</span> All projects
             </a>

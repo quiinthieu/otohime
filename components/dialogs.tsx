@@ -1,3 +1,4 @@
+import type { SearchPage } from "@/content/sections";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -33,26 +34,55 @@ export function Dialog({
     </dialog>
   );
 }
-export function Search({ close }: { close: () => void }) {
+export function SearchDialog({
+  close,
+  pages,
+}: {
+  close: () => void;
+  pages: SearchPage[];
+}) {
   const [q, setQ] = useState("");
-  const results = catalog.filter(
-    ({ item, game }) =>
-      matches(item, q) || game.name.toLowerCase().includes(q.toLowerCase()),
+  const query = q.trim().toLowerCase();
+  const links = pages.filter((p) =>
+    [p.title, p.note, p.group].join(" ").toLowerCase().includes(query),
   );
+  const results = !query
+    ? []
+    : catalog.filter(
+        ({ item, game, tab }) =>
+          matches(item, q) ||
+          [game.name, game.short, tab.name]
+            .join(" ")
+            .toLowerCase()
+            .includes(query),
+      );
   return (
-    <>
+    <Dialog title="Search" close={close}>
       <input
         autoFocus
         type="search"
-        aria-label="Search all games"
-        placeholder="Find any item, card, recipe or quest…"
+        aria-label="Search the site"
+        placeholder="Find a page, project, note, item, card, recipe or quest…"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <p className="g-meta">{results.length} results</p>
+      <p className="g-meta">{results.length + links.length} results</p>
+      {links.map((p) => (
+        <Link
+          key={p.href}
+          className="dense-row"
+          href={p.href}
+          onClick={close}
+          prefetch={false}
+        >
+          <span className="grow">{p.title}</span>
+          <small>{p.group}</small>
+        </Link>
+      ))}
       {results.map(({ item, tab, game }) => (
         <Link
           className="dense-row"
+          prefetch={false}
           href={href(game, tab.key, item)}
           onClick={close}
           key={game.slug + item.id}
@@ -63,7 +93,7 @@ export function Search({ close }: { close: () => void }) {
           </small>
         </Link>
       ))}
-    </>
+    </Dialog>
   );
 }
 export function Import({
