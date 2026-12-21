@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { site } from "@/content/site";
-import { sections } from "@/content/sections";
+import { rooms } from "@/content/sections";
 
-const destinations = sections.slice(1);
 const nodes = [
   [156, 84],
   [337, 106],
@@ -89,7 +88,7 @@ function Orrery() {
           乙
         </text>
       </g>
-      {destinations.map(({ href, title }, i) => {
+      {rooms.map(({ href, title }, i) => {
         const [x, y] = nodes[i];
         const left = x < 230;
         return (
@@ -129,52 +128,117 @@ function Orrery() {
 
 export default function Home() {
   return (
-    <main className="observatory">
+    <main className="observatory home">
       <section className="cosmos-hero">
         <div>
           <div className="coord">✦ 35.6° N · Otohime Observatory</div>
           <h1 className="hero-title">
-            Otohime —<br />
-            <span>Systems, Craft &amp; Worlds</span>
+            Otohime — <span>Systems, Craft &amp; Worlds</span>
           </h1>
-          <div className="hero-bio">
-            <p>
-              <strong>
-                Staff Data Platform Architect &amp; Systems Engineer
-              </strong>
-            </p>
-            {site.bio.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-          </div>
+          <p className="hero-bio">
+            Staff Data Platform Architect and Systems Engineer designing calm,
+            high-throughput data infrastructure by day and tactile software
+            curiosities by night.
+          </p>
           <div className="cta-row">
             <Link className="btn-glow" href="/games">
               Explore Games Archive →
             </Link>
-            <Link className="btn-glass" href="/work">
-              View Work
-            </Link>
+            <a className="btn-glass" href="#about">
+              Read the story ↓
+            </a>
           </div>
         </div>
         <Orrery />
       </section>
-      <h2 className="sm-title">✦ Destinations</h2>
-      <div className="dest-grid">
-        {destinations.map(({ href, title, note }, i) => (
-          <Link className="dest-card" key={href} href={href}>
-            <span className="dc-idx">
-              0{i + 1} · {["Systems", "Exhibits", "Essays", "Archive"][i]}
+
+      <section id="about" tabIndex={-1}>
+        <div>
+          <div className="sm-title">✦ Chapter 01 · About</div>
+          <h2>
+            Systems that stay quiet under load, paired with software made to be{" "}
+            <em>held and explored</em>.
+          </h2>
+        </div>
+        <div className="story-body">
+          <p>
+            I have spent{" "}
+            <strong>eight years building distributed data platforms</strong> —
+            petabyte lakehouses, sub-second streaming engines, and deterministic
+            pipelines that keep multi-billion-row workloads honest.
+          </p>
+          <p>
+            The habits that make large infrastructure trustworthy are the same
+            ones I care about in small personal software. I want clear contracts
+            at the boundary, zero unnecessary motion, and interfaces that reward
+            attention instead of fighting for it.
+          </p>
+          <p>
+            This site is my observatory for both sides of that craft —
+            engineering architecture, eleven hand-drawn interactive curiosities,
+            short notes, and a living archive for long-form games.
+          </p>
+          <div className="story-meta mono">
+            <span>
+              <b>8+ yrs</b> Distributed Systems
             </span>
-            <h3>{title}</h3>
-            <p>{note}</p>
-            <span className="dc-foot">
-              {href} <b>Open →</b>
+            <span>
+              <b>10B+</b> Daily Events
             </span>
-          </Link>
+            <span>
+              <b>{site.projectList.length}</b> Live Exhibits
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="sm-title">✦ Chapter 02 · Currently in Orbit</div>
+        <div className="orbit-head">
+          <h2>
+            What holds my <em>attention right now</em>
+          </h2>
+          <span className="mono">Updated seasonally</span>
+        </div>
+        {site.focus.map(({ label, verb, description }, i) => (
+          <div className="orbit-row" key={label}>
+            <span className="mono">
+              0{i + 1} · {label}
+            </span>
+            <h3>{verb}</h3>
+            <p>{description}</p>
+          </div>
         ))}
-      </div>
+      </section>
+
+      <section>
+        <div className="sm-title">
+          ✦ Chapter 03 · Four Rooms of the Observatory
+        </div>
+        <h2>
+          Choose where to <em>wander next</em>
+        </h2>
+        <div className="dest-grid rooms">
+          {rooms.map(({ href, label, heading, description }, i) => (
+            <Link className="dest-card" key={href} href={href}>
+              <span className="dc-idx">
+                0{i + 1} · {label}
+              </span>
+              <h3>{heading}</h3>
+              <p>{description}</p>
+              <span className="dc-foot">
+                {href} <b>Enter room →</b>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <footer className="constellation-bar">
-        <h2 className="sm-title">✦ Elsewhere</h2>
+        <div>
+          <h2 className="sm-title">✦ Elsewhere · Direct Channels</h2>
+          <p>Quiet correspondence, music logs, and occasional dispatches.</p>
+        </div>
         <div className="c-links">
           {site.lines.map(({ label, handle, href }) => (
             <a href={href} key={href}>
