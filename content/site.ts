@@ -7,6 +7,23 @@ export const site = {
     "Eight years in distributed systems have taught me to value calm, precise tools. I bring that same care to tactile software and bespoke mechanical hardware.",
     "Away from work, I get lost in long-form games, patch analog synths, seek out rare geisha coffee lots and build quiet interactive curiosities.",
   ],
+  focus: [
+    {
+      label: "Work",
+      verb: "Architecting",
+      description: "Sub-second streaming topologies, open Iceberg storage on S3, and contract-driven dbt models that let teams replay years of history in an afternoon.",
+    },
+    {
+      label: "Craft",
+      verb: "Tinkering",
+      description: "Hand-drawn astronomical instruments, twelve-frame animation studies, bespoke mechanical keyboards, and quiet single-purpose tools on the web.",
+    },
+    {
+      label: "Off-clock",
+      verb: "Unwinding",
+      description: "Long-form exploration worlds tracked in my personal Games Archive, analog synthesizer patches, and dialing in rare washed geisha coffee lots.",
+    },
+  ],
   lines: [
     { label: "Telegram", handle: "@otohime73", href: "https://t.me/otohime73", code: "TG", colour: "blue" },
     { label: "X", handle: "@otohime73", href: "https://x.com/otohime73", code: "X", colour: "yellow" },
