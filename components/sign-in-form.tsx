@@ -3,6 +3,7 @@
 import { Field } from "@/components/field";
 import { FigTitle } from "@/components/figures";
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/sign-in-path";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -19,10 +20,8 @@ export function SignInForm() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email"));
     const password = String(form.get("password"));
-    // Same-site paths only ("//x" and "/\x" leave the site); Better Auth
-    // checks callbackURL again on the server.
     const raw = new URLSearchParams(location.search).get("next");
-    const next = raw && /^\/(?![/\\])/.test(raw) ? raw : "/";
+    const next = signInPath(raw, location.origin);
     setMessage("");
     setBusy(true);
 

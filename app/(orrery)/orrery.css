@@ -1,0 +1,342 @@
+/* Orrery's own stylesheet, hand-written: no Tailwind and no site tokens.
+   Cream-paper posters in hand lettering: the Sun's (pm-189) and, in the same
+   grid, one for every other body, plus the index of size rows. One column on a phone, two from
+   900px. Nothing sets overflow: hidden around the cutaway, and the SVG never
+   grows past its column, so a 390px phone has no sideways scroll. The smallest
+   text at 390px is 12px or more, SVG labels included. */
+:root {
+  --paper: #f6f1e7;
+  --paper-edge: #ebe2cf;
+  --ink: #3a2a28;
+  --ink-soft: #6b5a50;
+  --sun-yellow: #f4b400;
+  --sun-amber: #f59f2a;
+  --sun-orange: #e0672c;
+  --sun-red: #d6453d;
+  --earth: #2f6fd0;
+  --field: #fffaf0;
+  --hand-stack: "Chalkboard SE", "Comic Neue", "Comic Sans MS", cursive;
+  --title: var(--font-title, var(--hand-stack));
+  --hand: var(--font-hand, var(--hand-stack));
+  --frame-radius: 14px 12px 15px 11px;
+  font-family: var(--hand);
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--ink);
+  background-color: var(--paper);
+  /* paper grain: a faint noise of dots, drawn inline so nothing is fetched */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%233a2a28' fill-opacity='.05'%3E%3Ccircle cx='13' cy='21' r='.8'/%3E%3Ccircle cx='71' cy='9' r='.6'/%3E%3Ccircle cx='102' cy='44' r='.9'/%3E%3Ccircle cx='37' cy='66' r='.7'/%3E%3Ccircle cx='88' cy='93' r='.6'/%3E%3Ccircle cx='19' cy='104' r='.9'/%3E%3Ccircle cx='58' cy='112' r='.5'/%3E%3C/g%3E%3C/svg%3E");
+  font-synthesis: none;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1d1916;
+  --paper-edge: #27211d;
+  --ink: #efe6d6;
+  --ink-soft: #b9ab98;
+  --sun-yellow: #f4b400;
+  --sun-amber: #f59f2a;
+  --sun-orange: #e0672c;
+  --sun-red: #d6453d;
+  --earth: #5d93e8;
+  --field: #2a231f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #1d1916;
+    --paper-edge: #27211d;
+    --ink: #efe6d6;
+    --ink-soft: #b9ab98;
+    --sun-yellow: #f4b400;
+    --sun-amber: #f59f2a;
+    --sun-orange: #e0672c;
+    --sun-red: #d6453d;
+    --earth: #5d93e8;
+    --field: #2a231f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+a:hover { color: var(--sun-orange); }
+a:focus-visible { outline: 2px dashed var(--sun-orange); outline-offset: 3px; border-radius: 4px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sun, .orrery { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* Top bar: the way home */
+.topbar { padding: 14px 16px 0; max-width: 1180px; width: 100%; margin: 0 auto; }
+.ways-out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.home-link { font-family: var(--title); font-size: 22px; }
+.ways-out .home-link + .home-link { font-size: 18px; }
+
+/* The poster grid */
+.poster {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "art" "callouts" "badges" "life";
+  align-content: start;
+  gap: 20px;
+}
+.title { grid-area: title; }
+.cutaway { grid-area: art; margin: 0; min-width: 0; }
+.callouts { grid-area: callouts; }
+.badges { grid-area: badges; }
+.life { grid-area: life; }
+
+h1 {
+  margin: 0;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1;
+}
+.tagline { margin: 4px 0 0; font-size: 22px; color: var(--ink-soft); }
+
+/* The cutaway */
+.sun-svg { display: block; width: 100%; max-width: 100%; height: auto; }
+.sun-svg text { font-family: var(--title); font-size: 24px; fill: var(--ink); }
+.sun-svg .pin text { font-weight: 700; }
+.sun-svg .wash { stroke: none; opacity: 0.28; }
+.sun-svg [data-mark="rings"] .wash { opacity: 0.6; }
+
+/* Callouts: one line per numbered layer */
+.callouts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; }
+.callouts li { display: flex; gap: 12px; align-items: baseline; }
+.callouts p { margin: 0; }
+.callouts strong { font-family: var(--title); font-size: 24px; font-weight: 700; margin-right: 2px; }
+.num {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 52% 48% 50% 46%;
+  background: var(--field);
+  transform: translateY(4px);
+}
+
+/* Badges: four headline numbers, two by two on a phone */
+.badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.badges li {
+  position: relative;
+  padding: 14px 12px 12px;
+  border-radius: var(--frame-radius);
+  background: rgba(255, 250, 240, 0.7);
+  text-align: center;
+}
+.badges .frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.badges strong {
+  display: block;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.05;
+  color: var(--sun-orange);
+}
+.badges span { display: block; font-size: 16px; }
+
+/* Life strip: Today, Red giant, White dwarf */
+.life {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+  text-align: center;
+}
+.life li { display: grid; justify-items: center; gap: 2px; position: relative; }
+.life li + li::before {
+  content: "→";
+  position: absolute;
+  left: -14px;
+  top: 38px;
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+.life svg { width: 80%; max-width: 120px; height: auto; display: block; }
+.life strong { font-family: var(--title); font-weight: 700; font-size: 24px; }
+.life span { font-size: 14px; color: var(--ink-soft); }
+
+/* Previous / Next, between the poster and the credit */
+.steps {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-family: var(--title);
+  font-size: 22px;
+}
+
+/* The index: two size rows, each at one true scale. A row is never drawn under
+   760px wide, so its 18-unit names stay at 13.7px or more; on a phone it scrolls
+   inside its own box and the page itself never scrolls sideways. */
+.index {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-content: start;
+}
+.index .title { grid-area: auto; }
+.index section { min-width: 0; }
+.index h2 { margin: 0 0 8px; font-family: var(--title); font-weight: 700; font-size: 34px; }
+.row { overflow-x: auto; overflow-y: hidden; }
+.row svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.row text { font-family: var(--title); font-weight: 700; font-size: 18px; fill: var(--ink); }
+.row a:hover text { fill: var(--sun-orange); text-decoration: underline; }
+.row a:focus-visible { outline: 2px dashed var(--sun-orange); }
+
+/* 404 */
+.missing { flex: 1; max-width: 640px; width: 100%; margin: 0 auto; padding: 32px 16px; }
+.missing-code { margin: 0; font-family: var(--title); font-size: 30px; color: var(--sun-orange); }
+.missing h1 { font-size: 48px; }
+
+/* Credit */
+.credit {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px 16px 28px;
+  border-top: 2px dashed var(--paper-edge);
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.credit p { margin: 0; }
+
+/* Two columns from 900px: the cutaway on the left, the callouts beside its cut */
+@media (min-width: 900px) {
+  .topbar, .poster, .steps, .index, .credit { padding-left: 32px; padding-right: 32px; }
+  .poster {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: "art title" "art callouts" "badges badges" "life life";
+    grid-template-rows: auto 1fr;
+    column-gap: 40px;
+  }
+  .title { align-self: end; }
+  h1 { font-size: 88px; }
+  .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  .badges strong { font-size: 36px; }
+  .life { max-width: 720px; justify-self: center; width: 100%; }
+}
+
+/* Motion, CSS only. The ink draws itself on, layer by layer from the core out
+   (about 2.5s), then three loops run: convection cells roll, a photon walks its
+   zig-zag, the solar wind streams off. Every base style is the resting pose:
+   the dash and the hidden starts live only inside @keyframes, so a still
+   (reduced motion, or CSS that never loads) is the whole drawing. */
+.sun-svg { --draw: 0.9s; --loops: 2.6s; }
+/* The Sun's six layers take their delays here; every other body's cutaway
+   (cutaway.tsx) sets --at inline on each layer and pin, 0.25s apart. */
+[data-layer="core"] { --at: 0s; }
+[data-layer="radiative"] { --at: 0.25s; }
+[data-layer="convective"] { --at: 0.5s; }
+[data-layer="photosphere"] { --at: 0.75s; }
+[data-layer="chromosphere"] { --at: 1s; }
+[data-layer="corona"] { --at: 1.25s; }
+
+[data-layer] path { animation: sun-draw var(--draw) ease-in-out var(--at) both; }
+[data-layer] .wash,
+[data-layer] .hachure,
+[data-layer] .pin,
+[data-pins] .pin { animation: sun-ink-fade 0.6s ease-out calc(var(--at) + 0.6s) both; }
+.sun-svg .earth,
+.sun-svg .compare,
+.sun-svg .outline,
+.sun-svg [data-mark] { animation: sun-ink-fade 0.6s ease-out 2s both; }
+
+[data-loop] { animation: sun-ink-fade 0.6s ease-out var(--loops) both; }
+[data-loop="convection"] .cell { animation: sun-convection-roll 8s linear calc(var(--loops) + 0.6s) infinite; }
+[data-loop="convection"] .ccw { animation-direction: reverse; }
+[data-loop="photon"] .walker { animation: sun-photon-walk 5s linear calc(var(--loops) + 0.6s) infinite; }
+[data-loop="wind"] .stream {
+  animation: sun-wind-stream 2.4s linear calc(var(--loops) + 0.6s + var(--i, 0) * 0.45s) infinite backwards;
+}
+
+@keyframes sun-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+/* no "to": each part fades up to its own resting opacity */
+@keyframes sun-ink-fade {
+  from { opacity: 0; }
+}
+@keyframes sun-convection-roll {
+  to { transform: rotate(360deg); }
+}
+/* stage.tsx rests the dot at -0.6; the dash pattern repeats every 1.01, so
+   -0.6 to -1.61 runs the dot out to the convection zone and back in from the
+   core without a jump. */
+@keyframes sun-photon-walk {
+  from { stroke-dashoffset: -0.6; }
+  to { stroke-dashoffset: -1.61; }
+}
+@keyframes sun-wind-stream {
+  from { transform: translate(0, 0); opacity: 0; }
+  25%, 70% { opacity: 1; }
+  to { transform: translate(var(--wx), var(--wy)); opacity: 0; }
+}
+
+/* The hop to or from another root layout (the site, another project)
+   crossfades instead of cutting, and the title travels from its row on
+   /projects to this h1. Both documents must carry this rule; the type keeps
+   the fade on the hop alone. */
+@view-transition { navigation: auto; types: hop; }
+::view-transition { pointer-events: none; }
+:root:active-view-transition-type(hop)::view-transition-old(root) { animation: 150ms ease-in both fade-out; }
+:root:active-view-transition-type(hop)::view-transition-new(root) { animation: 210ms ease-out 150ms both fade-in; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+h1 { view-transition-name: project-orrery; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

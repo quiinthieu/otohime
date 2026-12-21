@@ -16,8 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "prisma studio --port 4500",
     "test:essential": "npm test",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'lib/*.test.ts' 'lib/games/*.test.ts' scripts/check-deploy-author.test.mjs scripts/setup-owner-git.test.mjs",
-    "test:e2e": "node --experimental-strip-types --test e2e/archive.test.ts",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test-concurrency=4 --test 'app/**/_lib/*.test.ts' 'lib/*.test.ts' 'lib/games/*.test.ts' scripts/check-deploy-author.test.mjs scripts/setup-owner-git.test.mjs",
+    "test:e2e": "node --experimental-strip-types --test 'e2e/*.test.ts'",
     "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {

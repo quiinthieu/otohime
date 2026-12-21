@@ -1,3 +1,1 @@
-export default function Auth({ children }: { children: React.ReactNode }) {
-  return children;
-}
+export { default } from "@/components/auth-frame";

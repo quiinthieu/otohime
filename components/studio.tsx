@@ -6,67 +6,16 @@ import { apply, exportCode } from "@/lib/games/import-parsers";
 import type { Archive, Progress } from "@/lib/games/model";
 import { Hub } from "./hub";
 import { TrackerView } from "./tracker";
-import { Dialog, Search, Import } from "./dialogs";
-import { SignOut } from "./sign-out";
-
-function Theme() {
-  const ref = useRef<HTMLSelectElement>(null);
-  function set(theme: string) {
-    document.documentElement.classList.toggle(
-      "dark",
-      theme === "Dark" ||
-        (theme === "System" &&
-          matchMedia("(prefers-color-scheme:dark)").matches),
-    );
-  }
-  useEffect(() => {
-    const el = ref.current!;
-    let theme;
-    try {
-      theme = localStorage.getItem("theme")?.toLowerCase();
-    } catch {
-      // Storage may be disabled. Keep the system default.
-    }
-    el.value =
-      theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System";
-    const media = matchMedia("(prefers-color-scheme:dark)");
-    const update = () => set(el.value);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return (
-    <select
-      ref={ref}
-      className="btn-sm"
-      aria-label="Theme"
-      defaultValue="System"
-      onChange={(e) => {
-        set(e.target.value);
-        try {
-          localStorage.setItem("theme", e.target.value);
-        } catch {
-          // The selection still applies for this page.
-        }
-      }}
-    >
-      {["Light", "Dark", "System"].map((v) => (
-        <option key={v}>{v}</option>
-      ))}
-    </select>
-  );
-}
+import { Dialog, Import } from "./dialogs";
 export function Studio({
   initial,
   owner,
-  signedIn,
   slug,
   tab,
   find,
 }: {
   initial: Archive;
   owner: boolean;
-  signedIn: boolean;
   slug?: string;
   tab?: string;
   find?: string;
@@ -80,12 +29,6 @@ export function Studio({
   const queue = useRef<Promise<boolean> | null>(null);
   const confirmed = useRef(initial);
   useEffect(() => {
-    function shortcut(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        show("Search games");
-      }
-    }
     async function refresh() {
       if (queue.current || document.hidden) return;
       const id = ++sequence.current;
@@ -103,11 +46,9 @@ export function Studio({
           fail("Could not sync. Reload to try again.");
       }
     }
-    window.addEventListener("keydown", shortcut);
     window.addEventListener("focus", refresh);
     const timer = setInterval(refresh, 30000);
     return () => {
-      window.removeEventListener("keydown", shortcut);
       window.removeEventListener("focus", refresh);
       clearInterval(timer);
     };
@@ -169,55 +110,24 @@ export function Studio({
   const openImport = () => show("Import Code"),
     close = () => show("");
   const navigation = (
-    <nav>
-      {[{ slug: "", short: "Games" }, ...games].map((g) => (
+    <nav aria-label="Games">
+      {[{ slug: "", short: "All Games" }, ...games].map((g) => (
         <Link
           onClick={close}
           className={"nav-item " + ((slug ?? "") === g.slug ? "on" : "")}
           key={g.slug}
-          href={g.slug ? "/games/" + g.slug : "/"}
+          href={g.slug ? "/games/" + g.slug : "/games"}
         >
           {g.short}
         </Link>
       ))}
     </nav>
   );
-  const account = signedIn ? (
-    <>
-      <Link href="/account" className="btn-sm">
-        Account
-      </Link>
-      <SignOut />
-    </>
-  ) : (
-    <Link
-      className="btn-sm"
-      href={
-        slug
-          ? "/sign-in?next=" + encodeURIComponent("/games/" + slug)
-          : "/sign-in"
-      }
-    >
-      Sign In
-    </Link>
-  );
   return (
     <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link className="brand" href="/">
-            <span className="logo-sq">乙</span>
-            <span className="brand-name">otohime</span>
-          </Link>
-          <div className="desktop">{navigation}</div>
-          <button
-            className="kbd-search"
-            aria-label="Global search"
-            onClick={() => show("Search games")}
-          >
-            <span className="desktop">Search items…</span>
-            <span className="kbd">⌘K</span>
-          </button>
+      <main className="wrap">
+        <div className="game-bar">
+          {navigation}
           <span className="status-chip" role="status">
             <span className={"dot " + (owner ? "dot-ok" : "dot-ro")} />
             {owner
@@ -228,23 +138,10 @@ export function Studio({
                   : "Owner · Synced"
               : "Public Read-Only"}
           </span>
-          <div className="desktop">
-            {account}
-            <button className="btn-sm" onClick={openImport}>
-              Import Code
-            </button>
-          </div>
-          <Theme />
-          <button
-            aria-label="Menu"
-            className="btn-sm mobile"
-            onClick={() => show("Games")}
-          >
-            ☰
+          <button className="btn-sm" onClick={openImport}>
+            Import Code
           </button>
         </div>
-      </header>
-      <main className="wrap">
         {error && <p role="alert">{error}</p>}
         <div className="page-head">
           <div>
@@ -292,16 +189,14 @@ export function Studio({
       </main>
       {modal && (
         <Dialog key={modal} title={modal} close={close}>
-          {modal === "Search games" ? (
-            <Search close={close} />
-          ) : modal === "Import Code" ? (
+          {modal === "Import Code" ? (
             <Import
               archive={archive}
               owner={owner}
               saving={busy}
               commit={(raw, mode) => send("import", { raw, mode })}
             />
-          ) : modal === "Reset progress" ? (
+          ) : (
             <div className="stack">
               Clear all progress for {game?.name}? Export a backup first.
               <button
@@ -310,14 +205,6 @@ export function Studio({
                 onClick={() => send(slug + "/reset", {})}
               >
                 Confirm reset
-              </button>
-            </div>
-          ) : (
-            <div className="stack">
-              {navigation}
-              {account}
-              <button className="btn-sm" onClick={openImport}>
-                Import Code
               </button>
             </div>
           )}

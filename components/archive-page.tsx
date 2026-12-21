@@ -13,7 +13,6 @@ export async function ArchivePage(props: {
     <Studio
       {...props}
       initial={initial}
-      signedIn={!!session}
       owner={session?.user.role === "owner"}
     />
   );
