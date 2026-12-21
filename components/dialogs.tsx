@@ -35,34 +35,41 @@ export function Dialog({
   );
 }
 export function SearchDialog({
+  includeGames,
   close,
   pages,
 }: {
   close: () => void;
   pages: SearchPage[];
+  includeGames: boolean;
 }) {
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const links = pages.filter((p) =>
     [p.title, p.note, p.group].join(" ").toLowerCase().includes(query),
   );
-  const results = !query
-    ? []
-    : catalog.filter(
-        ({ item, game, tab }) =>
-          matches(item, q) ||
-          [game.name, game.short, tab.name]
-            .join(" ")
-            .toLowerCase()
-            .includes(query),
-      );
+  const results =
+    !includeGames || !query
+      ? []
+      : catalog.filter(
+          ({ item, game, tab }) =>
+            matches(item, q) ||
+            [game.name, game.short, tab.name]
+              .join(" ")
+              .toLowerCase()
+              .includes(query),
+        );
   return (
     <Dialog title="Search" close={close}>
       <input
         autoFocus
         type="search"
         aria-label="Search the site"
-        placeholder="Find a page, project, note, item, card, recipe or quest…"
+        placeholder={
+          includeGames
+            ? "Find a page, project, note, item, card, recipe or quest…"
+            : "Find a section, project or note…"
+        }
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />

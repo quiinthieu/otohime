@@ -1,3 +1,4 @@
+import { ReadingPage } from "@/components/colophon";
 import { site } from "@/content/site";
 import { Pipeline } from "@/components/pipeline";
 
@@ -20,31 +21,36 @@ const principles = [
 
 export default function Work() {
   return (
-    <main className="observatory">
-      <h1 className="hero-title">Work</h1>
-      <p className="intro">{site.work}</p>
-      <h2 className="sm-title">✦ Engineering principles</h2>
-      <div className="dest-grid exhibits">
-        {principles.map(([title, body]) => (
-          <section className="dest-card" key={title}>
-            <h3>{title}</h3>
-            <p>{body}</p>
-          </section>
-        ))}
-      </div>
-      <Pipeline />
-      <h2 className="sm-title">✦ Seven layers of the platform</h2>
-      <ol className="layers">
-        {site.stack.map(({ what, tools, note }, i) => (
-          <li key={what}>
-            <span className="dc-idx">
-              0{i + 1} · {what}
-            </span>
-            <strong>{tools}</strong>
-            <span>{note}</span>
-          </li>
-        ))}
-      </ol>
-    </main>
+    <ReadingPage>
+      <main>
+        <span className="index pigment">
+          Room 01 · Distributed Systems &amp; Data Platform
+        </span>
+        <h1>Work &amp; Data Stack</h1>
+        <p className="intro">{site.work}</p>
+        <h2 className="index knot">01 · Architecture principles</h2>
+        <div className="principles">
+          {principles.map(([title, body], i) => (
+            <section key={title}>
+              <span className="roman">{["I", "II", "III"][i]}.</span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </section>
+          ))}
+        </div>
+        <h2 className="index knot">02 · Seven-layer data platform stack</h2>
+        <ol className="layers">
+          {site.stack.map(({ what, tools, note }, i) => (
+            <li key={what}>
+              <span className="mono">0{i + 1}</span>
+              <h3>{what}</h3>
+              <strong>{tools}</strong>
+              <span>{note}</span>
+            </li>
+          ))}
+        </ol>
+        <Pipeline />
+      </main>
+    </ReadingPage>
   );
 }

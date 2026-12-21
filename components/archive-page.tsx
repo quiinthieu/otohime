@@ -1,3 +1,4 @@
+import { ReadingPage } from "./colophon";
 import { connection } from "next/server";
 import { getSession } from "@/lib/dal";
 import { readArchive } from "@/lib/games/store";
@@ -10,10 +11,12 @@ export async function ArchivePage(props: {
   await connection();
   const [session, initial] = await Promise.all([getSession(), readArchive()]);
   return (
-    <Studio
-      {...props}
-      initial={initial}
-      owner={session?.user.role === "owner"}
-    />
+    <ReadingPage>
+      <Studio
+        {...props}
+        initial={initial}
+        owner={session?.user.role === "owner"}
+      />
+    </ReadingPage>
   );
 }

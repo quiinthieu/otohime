@@ -1,7 +1,7 @@
 export const rooms = [
   {
     title: "Work",
-    label: "Systems",
+    label: "Distributed Systems",
     heading: "Work & Data Stack",
     description: "Architecture principles, the seven-layer data platform stack, and an interactive streaming pipeline simulator.",
     href: "/work",
@@ -9,15 +9,15 @@ export const rooms = [
   },
   {
     title: "Projects",
-    label: "Exhibits",
-    heading: "Projects & Curiosities",
+    label: "Hand-Drawn Curiosities",
+    heading: "Projects & Exhibits",
     description: "Eleven standalone interactive instruments — from Shore and Orrery to Planisphere and Vinyl — plus Fold-a-Zine and Ryugu-jo.",
     href: "/projects",
     note: "Eleven tactile exhibits, interactive curiosities and special editions.",
   },
   {
     title: "Notes",
-    label: "Essays",
+    label: "Essays & Dispatches",
     heading: "Field Notes",
     description: "Short, unhurried essays on idempotent backfills, animating on twos, and catching breaking changes with data contracts.",
     href: "/notes",
@@ -25,7 +25,7 @@ export const rooms = [
   },
   {
     title: "Games",
-    label: "Archive",
+    label: "Collector Archive",
     heading: "Games Archive",
     description: "My personal playthrough checklist hub and collector archive — each game housed in its own dedicated tracker room.",
     href: "/games",

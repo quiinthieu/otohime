@@ -1,252 +1,162 @@
 import Link from "next/link";
+import Image from "next/image";
 import { site } from "@/content/site";
 import { rooms } from "@/content/sections";
+import { Colophon } from "@/components/colophon";
 
-const nodes = [
-  [156, 84],
-  [337, 106],
-  [111, 212],
-  [314, 249],
+export const metadata = { title: "Otohime Observatory · One Thread Atelier" };
+
+const motifs = [
+  <g key="wave">
+    <path
+      strokeDasharray="3 5"
+      stroke="var(--thread)"
+      d="M9 109Q52 69 96 91T201 79"
+    />
+    <path d="M6 87C36 52 71 49 102 68S168 88 197 49" />
+    <circle cx="102" cy="68" r="4" fill="currentColor" />
+    <circle cx="197" cy="49" r="3" fill="var(--gold)" />
+  </g>,
+  <g key="orrery">
+    <circle
+      cx="105"
+      cy="80"
+      r="56"
+      strokeDasharray="2 5"
+      stroke="var(--thread)"
+    />
+    <ellipse cx="109" cy="58" rx="69" ry="23" transform="rotate(-19 109 58)" />
+    <circle cx="105" cy="80" r="7" stroke="var(--plum)" fill="var(--paper)" />
+    <circle cx="159" cy="63" r="3" fill="currentColor" />
+    <circle cx="51" cy="100" r="3" fill="var(--gold)" />
+  </g>,
+  <g key="folio" stroke="var(--thread)">
+    <path d="M104 36H38V124H170V36H104V124" />
+    <path d="M104 36V124" stroke="currentColor" />
+    <path d="M51 59h39m-39 14h33m-33 14h37m30-28h39m-39 14h32m-32 14h36" />
+  </g>,
+  <g key="compass">
+    <circle
+      cx="105"
+      cy="80"
+      r="40"
+      stroke="var(--thread)"
+      strokeDasharray="2 4"
+    />
+    <path d="M105 33L115 70L152 80L115 90L105 127L95 90L58 80L95 70Z" />
+    <circle cx="105" cy="80" r="3" fill="var(--gold)" />
+  </g>,
 ];
 
-function Orrery() {
+function Room({ index }: { index: number }) {
+  const { href, label, heading, description } = rooms[index];
   return (
-    <svg
-      className="orrery-svg"
-      viewBox="0 0 480 340"
-      fill="none"
-      role="group"
-      aria-label="Explore the observatory"
-    >
-      <g aria-hidden="true">
-        {[
-          [44, 48],
-          [402, 64],
-          [62, 276],
-          [364, 293],
-          [122, 28],
-          [314, 34],
-          [209, 306],
-          [422, 201],
-          [29, 178],
-          [172, 241],
-          [282, 94],
-          [84, 161],
-        ].map(([x, y], i) => (
-          <circle
-            key={x}
-            cx={x}
-            cy={y}
-            r={i % 3 === 0 ? 1.6 : 1.1}
-            fill={
-              ["var(--ink)", "var(--gold)", "var(--accent)", "var(--indigo)"][
-                i % 4
-              ]
-            }
-            opacity=".6"
-          />
-        ))}
-        <g stroke="var(--orbit)">
-          <path d="M230 12V328 M34 170H426" strokeDasharray="2 5" />
-          <circle cx="230" cy="170" r="56" stroke="var(--orbit-hi)" />
-          <circle
-            className="orbit"
-            cx="230"
-            cy="170"
-            r="102"
-            strokeDasharray="4 4"
-          />
-          <ellipse
-            cx="230"
-            cy="170"
-            rx="154"
-            ry="122"
-            transform="rotate(-14 230 170)"
-          />
-          <path
-            d="M156 84L230 170L337 106L314 249L111 212L156 84"
-            stroke="var(--orbit-hi)"
-            opacity=".55"
-          />
-        </g>
-        <circle
-          className="sun"
-          cx="230"
-          cy="170"
-          r="24"
-          fill="var(--surface)"
-          stroke="var(--accent)"
-          strokeWidth="1.6"
-        />
-        <text
-          x="230"
-          y="176"
-          textAnchor="middle"
-          fill="var(--ink)"
-          fontSize="17"
-        >
-          乙
-        </text>
-      </g>
-      {rooms.map(({ href, title }, i) => {
-        const [x, y] = nodes[i];
-        const left = x < 230;
-        return (
-          <a key={href} href={href} aria-label={title} className="planet">
-            <g transform={`translate(${x} ${y})`}>
-              <rect
-                x={left ? -104 : -30}
-                y="-31"
-                width="134"
-                height="62"
-                rx="28"
-                fill="transparent"
-              />
-              <circle
-                className="halo"
-                r="12"
-                stroke="currentColor"
-                fill="currentColor"
-                fillOpacity=".16"
-              />
-              <circle r="4" fill="currentColor" />
-              <text
-                x={left ? -23 : 23}
-                y="5"
-                textAnchor={left ? "end" : "start"}
-                fill="var(--ink)"
-              >
-                {title}
-              </text>
-            </g>
-          </a>
-        );
-      })}
-    </svg>
+    <section className="room">
+      <Link href={href}>
+        <span className="roman">{["I", "II", "III", "IV"][index]}.</span>
+        <span className="index">
+          Room 0{index + 1} · {label}
+        </span>
+        <h2>{heading}</h2>
+        <p>{description}</p>
+        <span className="index enter">Enter {href} ↗</span>
+      </Link>
+      <svg
+        viewBox="0 0 210 160"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        aria-hidden="true"
+      >
+        {motifs[index]}
+      </svg>
+    </section>
   );
 }
 
 export default function Home() {
   return (
-    <main className="observatory home">
-      <section className="cosmos-hero">
-        <div>
-          <div className="coord">✦ 35.6° N · Otohime Observatory</div>
-          <h1 className="hero-title">
-            Otohime — <span>Systems, Craft &amp; Worlds</span>
+    <main className="home">
+      <section className="opening">
+        <span className="star" aria-hidden="true">
+          ✦
+        </span>
+        <div className="portrait">
+          <span className="index">N° 00 · Pastel Study</span>
+          {["light", "dark"].map((mode) => (
+            <Image
+              key={mode}
+              className={"portrait-" + mode}
+              src={"/portrait-atelier-" + mode + ".webp"}
+              width={864}
+              height={1152}
+              unoptimized
+              loading="eager"
+              alt="Portrait of Otohime beneath a gold orbit"
+            />
+          ))}
+        </div>
+        <div className="introduction">
+          <span className="index">One Thread · Unbroken Observatory</span>
+          <h1>
+            Otohime <em>Systems, Craft &amp; Worlds</em>
           </h1>
-          <p className="hero-bio">
+          <p>
             Staff Data Platform Architect and Systems Engineer designing calm,
             high-throughput data infrastructure by day and tactile software
             curiosities by night.
           </p>
-          <div className="cta-row">
-            <Link className="btn-glow" href="/games">
-              Explore Games Archive →
-            </Link>
-            <a className="btn-glass" href="#about">
-              Read the story ↓
-            </a>
-          </div>
+          <a className="index" href="#rooms">
+            Scroll along the thread · Four rooms &amp; seasonal notes ↓
+          </a>
         </div>
-        <Orrery />
       </section>
-
-      <section id="about" tabIndex={-1}>
+      <div id="rooms">
+        <Room index={0} />
+        <Room index={1} />
+      </div>
+      <section id="about">
         <div>
-          <div className="sm-title">✦ Chapter 01 · About</div>
+          <span className="index">Interlude · About the craft</span>
           <h2>
             Systems that stay quiet under load, paired with software made to be{" "}
-            <em>held and explored</em>.
+            <em>held and explored.</em>
           </h2>
-        </div>
-        <div className="story-body">
           <p>
-            I have spent{" "}
-            <strong>eight years building distributed data platforms</strong> —
-            petabyte lakehouses, sub-second streaming engines, and deterministic
-            pipelines that keep multi-billion-row workloads honest.
+            Eight years of petabyte lakehouses, sub-second streaming engines,
+            and deterministic pipelines — balanced by tactile personal software
+            with clear boundaries and zero noise.
           </p>
-          <p>
-            The habits that make large infrastructure trustworthy are the same
-            ones I care about in small personal software. I want clear contracts
-            at the boundary, zero unnecessary motion, and interfaces that reward
-            attention instead of fighting for it.
-          </p>
-          <p>
-            This site is my observatory for both sides of that craft —
-            engineering architecture, eleven hand-drawn interactive curiosities,
-            short notes, and a living archive for long-form games.
-          </p>
-          <div className="story-meta mono">
+          <div className="metrics index">
             <span>
-              <b>8+ yrs</b> Distributed Systems
+              <b>8+ yrs</b>Distributed Systems
             </span>
             <span>
-              <b>10B+</b> Daily Events
+              <b>10B+</b>Daily Events
             </span>
             <span>
-              <b>{site.projectList.length}</b> Live Exhibits
+              <b>{site.projectList.length}</b>Live Exhibits
             </span>
           </div>
         </div>
-      </section>
-
-      <section>
-        <div className="sm-title">✦ Chapter 02 · Currently in Orbit</div>
-        <div className="orbit-head">
-          <h2>
-            What holds my <em>attention right now</em>
-          </h2>
-          <span className="mono">Updated seasonally</span>
-        </div>
-        {site.focus.map(({ label, verb, description }, i) => (
-          <div className="orbit-row" key={label}>
-            <span className="mono">
-              0{i + 1} · {label}
-            </span>
-            <h3>{verb}</h3>
-            <p>{description}</p>
-          </div>
-        ))}
-      </section>
-
-      <section>
-        <div className="sm-title">
-          ✦ Chapter 03 · Four Rooms of the Observatory
-        </div>
-        <h2>
-          Choose where to <em>wander next</em>
-        </h2>
-        <div className="dest-grid rooms">
-          {rooms.map(({ href, label, heading, description }, i) => (
-            <Link className="dest-card" key={href} href={href}>
-              <span className="dc-idx">
+        <div>
+          <h2 className="index">Currently in Orbit · Seasonal</h2>
+          {site.focus.map(({ label, verb, description }, i) => (
+            <div className="orbit-row" key={label}>
+              <span className="index">
                 0{i + 1} · {label}
               </span>
-              <h3>{heading}</h3>
+              <h3>{verb}</h3>
               <p>{description}</p>
-              <span className="dc-foot">
-                {href} <b>Enter room →</b>
-              </span>
-            </Link>
+            </div>
           ))}
         </div>
       </section>
-
-      <footer className="constellation-bar">
-        <div>
-          <h2 className="sm-title">✦ Elsewhere · Direct Channels</h2>
-          <p>Quiet correspondence, music logs, and occasional dispatches.</p>
-        </div>
-        <div className="c-links">
-          {site.lines.map(({ label, handle, href }) => (
-            <a href={href} key={href}>
-              {label} {handle} ↗
-            </a>
-          ))}
-        </div>
-      </footer>
+      <div>
+        <Room index={2} />
+        <Room index={3} />
+      </div>
+      <Colophon home />
     </main>
   );
 }

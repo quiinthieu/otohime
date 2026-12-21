@@ -29,66 +29,16 @@ export function matches(i: Entry, q: string) {
     .toLowerCase()
     .includes(q.toLowerCase().trim());
 }
-export function Hub({
-  archive,
-  owner,
-  openImport,
-  exportAll,
-}: {
-  archive: Archive;
-  owner: boolean;
-  openImport: () => void;
-  exportAll: () => void;
-}) {
+export function Hub({ archive }: { archive: Archive }) {
   const totals = games.map((g) =>
     stats(g.tabs.flatMap(tracked), archive[g.slug]),
   );
-  const done = totals.reduce((n, t) => n + t.completed, 0),
-    total = totals.reduce((n, t) => n + t.total, 0);
   const pending = catalog.filter(
     ({ game, item }) => item.risk && !score(item, archive[game.slug]).done,
   );
-  const kpis = [
-    [
-      "Active games",
-      String(games.length).padStart(2, "0"),
-      "Switch · Switch 2 · Next-Gen",
-    ],
-    [
-      "Tracked items",
-      done + " / " + total,
-      ((done * 100) / total).toFixed(1) + "% combined progress",
-    ],
-    ["Missables ahead", pending.length, "Child-only items & Witcher cutoffs"],
-    [
-      "Sync status",
-      "Live",
-      owner ? "Neon Postgres · Owner" : "Neon Postgres · Public View",
-    ],
-  ];
   return (
     <>
-      <div className="kpi-grid">
-        {kpis.map(([label, value, detail]) => (
-          <div className="kpi" key={label}>
-            <div className="kpi-k">{label}</div>
-            <div className="kpi-v">{value}</div>
-            <div className="kpi-d">{detail}</div>
-          </div>
-        ))}
-      </div>
-      <section className="panel">
-        <h2 className="panel-head">
-          Active Playthrough Matrix
-          <span className="mono hide-sm">
-            {games.length} Games ·{" "}
-            {
-              games.flatMap((g) => g.tabs).filter((t) => tracked(t).length)
-                .length
-            }{" "}
-            Trackers
-          </span>
-        </h2>
+      <section className="ledger knot">
         {games.map((g, n) => {
           const p = archive[g.slug],
             bar = totals[n];
@@ -96,6 +46,7 @@ export function Hub({
             <div className="game-row" key={g.slug}>
               <div>
                 <Link className="g-name" href={href(g)}>
+                  <em>0{n + 1}</em>{" "}
                   {g.slug === "botw" ? "The Legend of Zelda: " : ""}
                   {g.name}
                   {g.slug === "oot" ? " (Switch 2)" : ""}
@@ -151,26 +102,23 @@ export function Hub({
                 )}
               </div>
               <div className="bar-stack">
-                <div className="bar-top">
-                  Overall{" "}
-                  <b className="mono">
-                    {((100 * bar.completed) / bar.total).toFixed(1)}%
-                  </b>
-                </div>
+                <span className="mono">
+                  {bar.completed} / {bar.total} logged · {bar.percent}%
+                </span>
                 <div className="track">
                   <div className="fill" style={{ width: bar.percent + "%" }} />
                 </div>
               </div>
               <div className="row-action">
-                <Link className="btn-sm" href={href(g)}>
-                  Open Tracker →
+                <Link className="index" href={href(g)}>
+                  Enter {href(g)} ↗
                 </Link>
               </div>
             </div>
           );
         })}
       </section>
-      <div className="digest-grid">
+      <div className="digest-grid knot">
         <section className="panel">
           <h2 className="panel-head">
             Upcoming Missables <span className="mono">{pending.length}</span>
@@ -211,14 +159,6 @@ export function Hub({
               )
             );
           })}
-          <div className="dense-row">
-            <button className="btn-sm" onClick={openImport}>
-              Gemini Imports
-            </button>
-            <button className="btn-sm" onClick={exportAll}>
-              Export All JSON
-            </button>
-          </div>
         </section>
       </div>
     </>
