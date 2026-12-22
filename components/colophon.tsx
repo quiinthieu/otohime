@@ -9,12 +9,14 @@ export function Colophon({ home = false }: { home?: boolean }) {
           <span className="star" aria-hidden="true">
             ✦
           </span>
-          <p>Quiet correspondence, music logs, and occasional dispatches.</p>
+          <p data-reveal="">
+            Quiet correspondence, music logs, and occasional dispatches.
+          </p>
         </>
       ) : (
         <span className="index">✦ Otohime · One Thread Atelier</span>
       )}
-      <div>
+      <div data-reveal={home ? "" : undefined}>
         {site.lines.map(({ label, handle, href }) => (
           <a key={href} href={href}>
             {label}

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { site } from "@/content/site";
 import { rooms } from "@/content/sections";
 import { Colophon } from "@/components/colophon";
+import { HomeThread } from "./home-thread";
 
 export const metadata = { title: "Otohime Observatory · One Thread Atelier" };
 
@@ -51,7 +52,7 @@ const motifs = [
 function Room({ index }: { index: number }) {
   const { href, label, heading, description } = rooms[index];
   return (
-    <section className="room">
+    <section className="room" data-reveal="">
       <Link href={href}>
         <span className="roman">{["I", "II", "III", "IV"][index]}.</span>
         <span className="index">
@@ -76,7 +77,7 @@ function Room({ index }: { index: number }) {
 
 export default function Home() {
   return (
-    <main className="home">
+    <HomeThread>
       <section className="opening">
         <span className="star" aria-hidden="true">
           ✦
@@ -117,32 +118,36 @@ export default function Home() {
       </div>
       <section id="about">
         <div>
-          <span className="index">Interlude · About the craft</span>
-          <h2>
-            Systems that stay quiet under load, paired with software made to be{" "}
-            <em>held and explored.</em>
-          </h2>
-          <p>
+          <div data-reveal="">
+            <span className="index">Interlude · About the craft</span>
+            <h2>
+              Systems that stay quiet under load, paired with software made to be{" "}
+              <em>held and explored.</em>
+            </h2>
+          </div>
+          <p data-reveal="">
             Eight years of petabyte lakehouses, sub-second streaming engines,
             and deterministic pipelines — balanced by tactile personal software
             with clear boundaries and zero noise.
           </p>
           <div className="metrics index">
-            <span>
+            <span data-reveal="">
               <b>8+ yrs</b>Distributed Systems
             </span>
-            <span>
+            <span data-reveal="">
               <b>10B+</b>Daily Events
             </span>
-            <span>
+            <span data-reveal="">
               <b>{site.projectList.length}</b>Live Exhibits
             </span>
           </div>
         </div>
         <div>
-          <h2 className="index">Currently in Orbit · Seasonal</h2>
+          <h2 className="index" data-reveal="">
+            Currently in Orbit · Seasonal
+          </h2>
           {site.focus.map(({ label, verb, description }, i) => (
-            <div className="orbit-row" key={label}>
+            <div className="orbit-row" key={label} data-reveal="">
               <span className="index">
                 0{i + 1} · {label}
               </span>
@@ -157,6 +162,6 @@ export default function Home() {
         <Room index={3} />
       </div>
       <Colophon home />
-    </main>
+    </HomeThread>
   );
 }

@@ -139,6 +139,142 @@ async function checkHome(page: Page, width: number) {
   }
 }
 
+const pieces = ".home [data-reveal], .home .room a, .home .room svg";
+
+async function checkThreadVisible(page: Page) {
+  const hidden = await page.locator(pieces).evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const style = getComputedStyle(el);
+        return style.opacity !== "1" || style.transform !== "none";
+      })
+      .map((el) => el.outerHTML.slice(0, 80)),
+  );
+  assert.deepEqual(hidden, []);
+  assert.equal(await page.locator('[data-reveal="waiting"]').count(), 0);
+}
+
+test("the home thread is readable without JavaScript", async (t) => {
+  const browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--mute-audio"],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  await page.goto("/");
+  assert.equal(await page.locator(".home [data-reveal]").count(), 15);
+  await checkThreadVisible(page);
+});
+
+test("home reveals once along the thread in both themes and motion modes", async (t) => {
+  const browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--mute-audio"],
+  });
+  t.after(() => browser.close());
+  const errors: string[] = [];
+  for (const width of [1280, 899, 390]) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      const page = await browser.newPage({
+        baseURL,
+        colorScheme,
+        viewport: { width, height: width === 390 ? 844 : 920 },
+        reducedMotion: "no-preference",
+      });
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+      await page.goto("/", { waitUntil: "networkidle" });
+      assert.equal(
+        await page.locator("html.dark").count(),
+        Number(colorScheme === "dark"),
+      );
+      await checkGeneralContent(page);
+      const hero = page.locator(
+        ".opening, .opening img:visible, .introduction, .introduction h1",
+      );
+      assert.deepEqual(
+        await hero.evaluateAll((els) =>
+          els.map((el) => getComputedStyle(el).opacity),
+        ),
+        ["1", "1", "1", "1"],
+      );
+      const waiting = page.locator('[data-reveal="waiting"]');
+      const staged = await waiting.count();
+      assert.ok(staged >= 13);
+      assert.ok(
+        await waiting.evaluateAll((els) =>
+          els.every(
+            (el) =>
+              el.getBoundingClientRect().top >= innerHeight * 0.94 &&
+              getComputedStyle(el).opacity === "0",
+          ),
+        ),
+      );
+
+      // Bring each row just across the trigger line, leaving the next one staged.
+      const rows = page.locator(".orbit-row");
+      for (const [i, item] of [
+        page.locator(".room").nth(1),
+        ...(await rows.all()),
+      ].entries()) {
+        await item.evaluate((el) =>
+          window.scrollBy({
+            top: el.getBoundingClientRect().top - innerHeight * 0.89,
+            behavior: "instant",
+          }),
+        );
+        await item.and(page.locator('[data-reveal="entering"]')).waitFor();
+        assert.ok((await waiting.count()) < staged);
+        if (i < 3)
+          assert.equal(
+            await rows.nth(i).getAttribute("data-reveal"),
+            "waiting",
+          );
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+        );
+      }
+      const delays = await page
+        .locator(".metrics > span")
+        .evaluateAll((els) =>
+          els.map((el) => parseFloat(getComputedStyle(el).animationDelay)),
+        );
+      assert.ok(delays[0] < delays[1] && delays[1] < delays[2]);
+      // The compact footer fits entirely below the trigger on a tall tablet.
+      if (width === 899) await page.setViewportSize({ width, height: 1200 });
+      await page.evaluate(() =>
+        window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: "instant",
+        }),
+      );
+      await waiting.first().waitFor({ state: "detached" });
+      await page.locator(".home").evaluate(async (el) => {
+        await Promise.all(
+          el.getAnimations({ subtree: true }).map((a) => a.finished),
+        );
+      });
+      await checkThreadVisible(page);
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+      await checkThreadVisible(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.reload({ waitUntil: "networkidle" });
+      await checkThreadVisible(page);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+      await page.close();
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test("all four rooms align with the introduction at 899px", async (t) => {
   const browser = await chromium.launch({
     channel: "chrome",
