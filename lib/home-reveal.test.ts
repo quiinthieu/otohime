@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import test, { type TestContext } from "node:test";
 import { observeThread } from "./home-reveal.ts";
 
-function target(top: number) {
+function target(top: number, height = 100) {
   return Object.assign(new EventTarget(), {
     dataset: { reveal: "" },
     top,
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 100 };
+      return { top: this.top, bottom: this.top + height };
     },
   });
 }
@@ -17,9 +18,18 @@ function viewport(t: TestContext, reduce = false) {
   const motion = Object.assign(new EventTarget(), { matches: reduce });
   let intersect!: () => void;
   let frame: (() => void) | undefined;
+  let nextTimer = 0;
+  const timers = new Map<number, () => void>();
   const browser = Object.assign(new EventTarget(), {
     innerHeight: 1000,
     scrollY: 0,
+    setTimeout(callback: () => void) {
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearTimeout(id: number) {
+      timers.delete(id);
+    },
     matchMedia: () => motion,
     IntersectionObserver: class {
       constructor(callback: () => void) {
@@ -54,6 +64,7 @@ function viewport(t: TestContext, reduce = false) {
     browser,
     motion,
     observed,
+    timers,
     intersect: () => intersect(),
     flush: () => frame?.(),
     mount: (...els: ReturnType<typeof target>[]) =>
@@ -81,6 +92,52 @@ test("unarmed content stays visible through the initial viewport", (t) => {
   assert.deepEqual(states(), ["", "", "", ""]);
 });
 
+test("a room settles after every entrance finishes or cancels", async (t) => {
+  const view = viewport(t);
+  const text = Promise.withResolvers<void>();
+  const motif = Promise.withResolvers<void>();
+  const room = Object.assign(target(1200), {
+    getAnimations(options: GetAnimationsOptions) {
+      assert.equal(options.subtree, true);
+      return [{ finished: text.promise }, { finished: motif.promise }];
+    },
+  });
+  view.mount(room);
+  assert.equal(getEventListeners(room, "focusin").length, 1);
+  room.top = 800;
+  view.intersect();
+  assert.equal(getEventListeners(room, "focusin").length, 0);
+  text.resolve();
+  await new Promise<void>((done) => setImmediate(done));
+  assert.equal(room.dataset.reveal, "entering");
+  motif.reject(new Error("cancelled"));
+  await new Promise<void>((done) => setImmediate(done));
+  assert.equal(room.dataset.reveal, "");
+  assert.equal(view.timers.size, 0);
+});
+
+test("settlement has a fallback and cannot outlive cleanup", async (t) => {
+  const view = viewport(t);
+  const animation = Promise.withResolvers<void>();
+  const room = Object.assign(target(1200), {
+    getAnimations: () => [{ finished: animation.promise }],
+  });
+  const links = target(1500);
+  const cleanup = view.mount(links, room);
+  links.top = room.top = 800;
+  view.intersect();
+  assert.equal(view.timers.size, 2);
+  view.timers.values().next().value!();
+  assert.equal(links.dataset.reveal, "");
+  cleanup!();
+  assert.equal(view.timers.size, 0);
+  room.top = 1200;
+  view.mount(room);
+  animation.resolve();
+  await new Promise<void>((done) => setImmediate(done));
+  assert.equal(room.dataset.reveal, "waiting");
+});
+
 test("jump scrolls and resizes catch skipped intersections once per frame", (t) => {
   const view = viewport(t);
   const passed = target(1500);
@@ -100,12 +157,13 @@ test("jump scrolls and resizes catch skipped intersections once per frame", (t) 
   assert.equal(view.observed.size, 0);
 });
 
-test("the footer can end below the trigger line on tall screens", (t) => {
+test("a tall viewport reveals footer links just short of the bottom", (t) => {
   const view = viewport(t);
-  const links = target(2950);
+  view.browser.innerHeight = 1200;
+  const links = target(2940, 18);
   view.mount(links);
-  links.top = 950;
-  view.browser.scrollY = 2000;
+  links.top = 1145;
+  view.browser.scrollY = 1795;
   view.browser.dispatchEvent(new Event("scroll"));
   view.flush();
   assert.equal(links.dataset.reveal, "entering");
