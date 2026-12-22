@@ -443,9 +443,58 @@ html.dark .portrait-light {
 .home .colophon .star {
   top: 56px;
 }
+@keyframes thread-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes thread-knot {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   html:has(.topbar .nav-item[href="/"][aria-current]) {
     scroll-behavior: smooth;
+  }
+  /* Only the hydrated home can opt in. Keyboard focus skips the entrance. */
+  .home [data-reveal="waiting"] {
+    opacity: 0;
+  }
+  .home .room[data-reveal="entering"]::before {
+    animation: thread-knot 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .home [data-reveal="entering"]:not(.room),
+  .home .room[data-reveal="entering"] :is(a, svg) {
+    animation: thread-rise 640ms cubic-bezier(0.22, 1, 0.36, 1)
+      var(--beat, 0ms) backwards;
+  }
+  .home .room a,
+  #about > div > p,
+  .metrics > span:first-child,
+  .home .colophon div {
+    --beat: 75ms;
+  }
+  .home .room svg,
+  .metrics > span:nth-child(2) {
+    --beat: 150ms;
+  }
+  .metrics > span:last-child {
+    --beat: 225ms;
+  }
+  #about h2.index {
+    --beat: 100ms;
+  }
+  .orbit-row {
+    --beat: 160ms;
+  }
+  .orbit-row:nth-of-type(2) {
+    --beat: 220ms;
+  }
+  .orbit-row:last-child {
+    --beat: 280ms;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -771,10 +820,6 @@ h2.knot {
     padding: 24px 0 0;
     background: none;
     border-bottom: 0;
-  }
-  #about > div:first-child > p,
-  #about h2.index {
-    display: none;
   }
   .metrics {
     font-size: 9px;
