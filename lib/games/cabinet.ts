@@ -131,7 +131,7 @@ export function summarize(archive: Archive) {
       Checklist: totals[1].completed + "/65",
       Skulltulas: skulls + "/100",
       Songs: songs + "/5",
-      Beans: beans + "/8",
+      "Beans planted": beans + "/8",
     },
     {
       Quests: count(quests, w) + "/101",
@@ -171,7 +171,15 @@ export function summarize(archive: Archive) {
     disciplines: disciplines[i],
     description: descriptions[i],
   }));
+  // Give each world a place on the shelf before showing its next trophy.
+  const highlights = worlds
+    .flatMap(({ game, earned }) =>
+      earned.map((name, rank) => ({ game, name, rank })),
+    )
+    .sort((a, b) => a.rank - b.rank);
   return {
+    featured: highlights.slice(0, 6),
+    earnedCount: highlights.length,
     total,
     completed,
     percent: Math.round((completed * 100) / total),

@@ -61,7 +61,7 @@ export function Temple({ p }: { p: Progress }) {
             );
             return (
               <div className="case" key={s.short}>
-                <h3>{s.short}</h3>
+                <h3>{s.id === "s7" ? "7. Beans & Bugs" : s.short}</h3>
                 <Bar value={completed} total={total} />
               </div>
             );

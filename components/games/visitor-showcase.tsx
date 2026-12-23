@@ -42,9 +42,7 @@ function Folio({
   updatedAt: Record<string, string>;
 }) {
   const { worlds, total, completed, percent, stars, copies, skulls } = summary;
-  const highlights = worlds.flatMap((w) =>
-    w.earned.map((name) => ({ name, world: w.game.short })),
-  );
+  const { featured, earnedCount } = summary;
   return (
     <>
       <header>
@@ -137,14 +135,25 @@ function Folio({
           },
         )}
       </div>
-      <Exhibit title="Earned Highlights" note="Trophy Shelf">
-        {highlights.length ? (
-          <div className="case-grid">
-            {highlights.map(({ world, name }) => (
-              <div className="case earned" key={world + name}>
-                <div className="index">{world}</div>
+      <Exhibit
+        title="Earned Highlights"
+        note={
+          earnedCount > featured.length
+            ? `Showing ${featured.length} of ${earnedCount} earned milestones across three worlds`
+            : "Trophy Shelf"
+        }
+      >
+        {featured.length ? (
+          <div className="case-grid trophy-shelf">
+            {featured.map(({ game, name }) => (
+              <Link
+                className="case earned"
+                key={game.slug + name}
+                href={"/games/" + game.slug}
+              >
+                <div className="index">{game.short} ↗</div>
                 <h3>✦ {name}</h3>
-              </div>
+              </Link>
             ))}
           </div>
         ) : (

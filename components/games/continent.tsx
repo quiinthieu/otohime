@@ -12,12 +12,12 @@ import { Bar, Exhibit } from "./display";
 function Dossier({ p }: { p: Progress }) {
   const fields = {
     Region: p.Region,
-    "Level & Coin":
-      "Lv " +
-      (p.Level ?? "—") +
-      " · " +
-      (p.Crowns?.toLocaleString("en") ?? "—") +
-      " Crowns",
+    "Level & Coin": [
+      typeof p.Level === "number" && "Lv " + p.Level,
+      typeof p.Crowns === "number" && p.Crowns.toLocaleString("en") + " Crowns",
+    ]
+      .filter(Boolean)
+      .join(" · "),
     "Steel Sword": p["Steel sword"],
     "Silver Sword": p["Silver sword"],
     "Armor Set": p.Armor,

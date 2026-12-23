@@ -182,9 +182,22 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           await page.locator("details[open] .recipe").first().waitFor();
           await checkContrast(page);
         } else if (path === paths[2]) {
+          await page
+            .locator(".disciplines")
+            .getByText(/Beans planted/)
+            .waitFor();
+          await page.getByText("7. Beans & Bugs").waitFor();
           assert.equal(await page.locator(".staff span").count(), 8);
           assert.equal(await page.locator(".plots .case").count(), 8);
         } else {
+          assert.equal(
+            await page
+              .locator(".dossier div")
+              .filter({ hasText: "Level & Coin" })
+              .locator("dd")
+              .innerText(),
+            "—",
+          );
           assert.equal(await page.locator(".vial").count(), 12);
           assert.equal(await page.locator(".chronicle .case").count(), 7);
           assert.equal(
@@ -452,6 +465,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await page.locator(".preview-ribbon").waitFor();
   assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
   await page.locator(".dossier").getByText("Novigrad").waitFor();
+  await page.locator(".dossier").getByText("Lv 7", { exact: true }).waitFor();
   assert.equal(await page.locator("main textarea,main input").count(), 0);
   const previewCookie = (await page.context().cookies()).find(
     (c) => c.name === "otohime_games_mode",

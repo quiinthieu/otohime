@@ -22,6 +22,8 @@ test("an empty cabinet counts tracked entries only, with no unearned trophies", 
     [258, 65, 365],
   );
   assert.ok(summary.worlds.every((w) => w.percent === 0 && !w.earned.length));
+  assert.deepEqual(summary.featured, []);
+  assert.equal(summary.earnedCount, 0);
   assert.equal(oilTier({}, "beast"), "Uncrafted");
   assert.equal(
     armory({})
@@ -53,10 +55,15 @@ test("the shelf distinguishes partial stars, bean pairs and individual Gwent cop
     summary.worlds.map((w) => w.earned),
     [["Master Sword"], ["Adult's Wallet", "Stone of Agony"], []],
   );
+  assert.equal(summary.earnedCount, 3);
+  assert.deepEqual(
+    summary.featured.map((item) => item.name),
+    ["Master Sword", "Adult's Wallet", "Stone of Agony"],
+  );
   assert.equal(summary.stars, 3);
   assert.equal(summary.maxed, 0);
   assert.equal(summary.copies, 2);
-  assert.equal(summary.worlds[1].disciplines.Beans, "1/8");
+  assert.equal(summary.worlds[1].disciplines["Beans planted"], "1/8");
   assert.equal(decks(archive["witcher-3"])[0].unique, 1);
   assert.equal(oilTier(archive["witcher-3"], "beast"), "Enhanced +25%");
   assert.doesNotMatch(
@@ -89,6 +96,11 @@ test("every catalog milestone has a path to completion", () => {
       .flatMap((g) => g.pieces)
       .filter((i) => i.maxed).length,
     70,
+  );
+  assert.equal(full.earnedCount, 61);
+  assert.deepEqual(
+    full.featured.map(({ game }) => game.slug),
+    ["botw", "oot", "witcher-3", "botw", "oot", "witcher-3"],
   );
   assert.ok(full.worlds.every((w) => w.percent === 100));
   assert.equal(full.worlds[2].disciplines["Missables Cleared"], "51/51");

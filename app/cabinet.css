@@ -170,6 +170,9 @@
   border-color: var(--thread);
   background: linear-gradient(var(--gold-wash), transparent), var(--surface);
 }
+.trophy-shelf a:hover {
+  border-color: currentColor;
+}
 .plate-foot {
   border-top: 1px solid var(--rule);
   padding-top: 14px;
