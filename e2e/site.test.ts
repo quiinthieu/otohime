@@ -392,14 +392,7 @@ test("observatory destinations, search, pipeline and reading", async (t) => {
     });
     for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      for (const path of [
-        "/",
-        ...sections,
-        "/games/botw",
-        "/sign-in",
-        "/forgot-password",
-        "/reset-password",
-      ]) {
+      for (const path of ["/", ...sections, "/games/botw", "/sign-in"]) {
         assert.equal(
           (await page.goto(path, { waitUntil: "networkidle" }))?.status(),
           200,

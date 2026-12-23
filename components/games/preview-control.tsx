@@ -1,7 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 export function PreviewControl({
   returning = false,
   disabled = false,
@@ -9,18 +7,20 @@ export function PreviewControl({
   returning?: boolean;
   disabled?: boolean;
 }) {
-  const router = useRouter();
   function toggle() {
     document.cookie =
       "otohime_games_mode=" +
       (returning ? "; Max-Age=0" : "visitor") +
       "; Path=/games; SameSite=Lax";
-    const url = new URL(location.href);
+    // A client refresh leaves the original editor payload in inline scripts.
+    // Replace the entire document at both privacy boundaries.
+    const url = new URL(window.location.href);
     if (returning && url.searchParams.has("preview")) {
       url.searchParams.delete("preview");
-      router.replace(url.pathname + url.search + url.hash);
+      window.location.replace(url.href);
+    } else {
+      window.location.reload();
     }
-    router.refresh();
   }
   return returning ? (
     <aside className="preview-ribbon index">

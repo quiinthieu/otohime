@@ -5,7 +5,13 @@ import { continueWithGoogle } from "@/lib/auth-client";
 import { signInPath } from "@/lib/sign-in-path";
 import { useState } from "react";
 
-export function SignInForm({ configured }: { configured: boolean }) {
+export function SignInForm({
+  configured,
+  message,
+}: {
+  configured: boolean;
+  message: string | null;
+}) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -42,8 +48,12 @@ export function SignInForm({ configured }: { configured: boolean }) {
           visitors.
         </p>
       )}
-      {failed && (
-        <p role="alert">Could not open Google sign-in. Please try again.</p>
+      {(failed || message) && (
+        <p className="mt-2" role="alert">
+          {failed
+            ? "Could not open Google sign-in. Please try again."
+            : message}
+        </p>
       )}
     </div>
   );

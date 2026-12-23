@@ -15,7 +15,7 @@ get /api/health | node -e 'const h=JSON.parse(require("fs").readFileSync(0)); if
 get /api/games/progress | node -e 'const p=JSON.parse(require("fs").readFileSync(0));for(const game of ["botw","oot","witcher-3"])if(!p[game])process.exit(1);if(["Notes","Next steps"].some(k=>k in p["witcher-3"]))process.exit(1)'
 for path in / /work /projects /notes /notes/{backfills-are-a-feature,on-twos,the-contract-caught-it} \
   /shore /capsule /orrery /elements /vinyl /rotor /planisphere /barometer /articles /structures /design-system /zine /ryugu \
-  /games /games/{botw,oot,witcher-3} /sign-in /forgot-password /reset-password /account; do
+  /games /games/{botw,oot,witcher-3} /sign-in /account; do
   case "$path" in
     /) marker="Otohime Observatory" ;;
     /games) marker="Earned Highlights" ;;

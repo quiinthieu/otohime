@@ -254,8 +254,30 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   // No test route, provider or credential in the deployed application.
   await db.query(
     `insert into "user" (id,name,email,role,email_verified) values ($1,'Archive test',$2,'owner',true)`,
-    [id, email],
+    [id, ownerEmail],
   );
+  // A live owner row is required to catch reset emails and token creation.
+  const reset = await page.request.post("/api/auth/request-password-reset", {
+    headers: { Origin: baseURL },
+    data: { email: ownerEmail },
+  });
+  assert.equal(reset.status(), 400);
+  assert.equal((await reset.json()).code, "RESET_PASSWORD_DISABLED");
+  assert.equal(
+    (
+      await db.query(
+        "select id from verification where identifier like 'reset-password:%'",
+      )
+    ).rowCount,
+    0,
+  );
+  const redeem = await page.request.post("/api/auth/reset-password", {
+    headers: { Origin: baseURL },
+    data: { token: randomUUID(), newPassword: randomUUID() },
+  });
+  assert.equal(redeem.status(), 404);
+  await db.query('update "user" set email=$1 where id=$2', [email, id]);
+
   const token = randomUUID();
   await db.query(
     `insert into "session" (id,token,user_id,expires_at,updated_at) values ($1,$2,$3,now()+interval '1 hour',now())`,
@@ -399,13 +421,36 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       assert.doesNotMatch(await response.text(), /private (journal|plans) 515/);
     }
   }
+  for (const [code, expected] of [
+    ["owner_only", "This Google account cannot open the editor."],
+    ["untrusted-value", "Google sign-in did not finish. Please try again."],
+  ]) {
+    await studio(
+      guest,
+      "/sign-in?error=" + code + "&error_description=untrusted-value",
+    );
+    assert.equal(
+      await guest.locator('main [role="alert"]').innerText(),
+      expected,
+    );
+    assert.doesNotMatch(
+      await guest.locator("main").innerText(),
+      /untrusted-value/,
+    );
+  }
   await studio(guest, paths[3]);
   await guest.keyboard.press("Control+k");
   await guest.getByLabel("Search the site").fill("private journal 515");
   await guest.getByText("0 results").waitFor();
   await guest.close();
+  // Start with both saved fields in the editor's inline server payload.
+  await studio(page, paths[3] + "?tab=loot");
+  const editor = await page.content();
+  assert.match(editor, /private journal 515/);
+  assert.match(editor, /private plans 515/);
   await page.getByRole("button", { name: "Preview as Visitor" }).click();
   await page.locator(".preview-ribbon").waitFor();
+  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
   await page.locator(".dossier").getByText("Novigrad").waitFor();
   assert.equal(await page.locator("main textarea,main input").count(), 0);
   const previewCookie = (await page.context().cookies()).find(

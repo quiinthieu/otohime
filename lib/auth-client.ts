@@ -7,4 +7,8 @@ export const authClient = createAuthClient({
 });
 
 export const continueWithGoogle = (callbackURL: string) =>
-  authClient.signIn.social({ provider: "google", callbackURL });
+  authClient.signIn.social({
+    provider: "google",
+    callbackURL,
+    errorCallbackURL: "/sign-in",
+  });
