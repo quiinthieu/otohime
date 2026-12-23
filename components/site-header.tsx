@@ -60,15 +60,17 @@ function Theme() {
 // Next preserves inactive routes under Activity. Drop that DOM at the
 // home boundary so even hidden tracker links and progress stay off Bio.
 export function SiteContent({ children }: { children: ReactNode }) {
-  const home = usePathname() === "/";
-  return <Fragment key={home ? "home" : "inner"}>{children}</Fragment>;
+  const path = usePathname();
+  // A hidden exhibition must not leave a preview ribbon or editor in the DOM.
+  const key = path === "/" || path.startsWith("/games") ? path : "inner";
+  return <Fragment key={key}>{children}</Fragment>;
 }
 
 export function SiteHeader({
-  signedIn,
+  owner,
   pages,
 }: {
-  signedIn: boolean;
+  owner: boolean;
   pages: SearchPage[];
 }) {
   const path = usePathname();
@@ -115,24 +117,13 @@ export function SiteHeader({
             <span className="kbd">⌘K</span>
           </button>
           <Theme />
-          {signedIn ? (
+          {owner && (
             <>
               <Link className="btn-sm" href="/account">
                 Account
               </Link>
               <SignOut />
             </>
-          ) : (
-            <Link
-              className="btn-sm"
-              href={
-                path === "/sign-in" || path === "/"
-                  ? "/sign-in"
-                  : "/sign-in?next=" + encodeURIComponent(path)
-              }
-            >
-              Sign In
-            </Link>
           )}
         </div>
       </div>

@@ -1,3 +1,11 @@
+import { and, eq } from "drizzle-orm";
+import {
+  canProvisionOwner,
+  isOwnerSession,
+  matchesOwner,
+  ownerEmail,
+  verifiedGoogleOwner,
+} from "./owner";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import {
@@ -19,9 +27,14 @@ const NO_TARGET = new Set([
   "/admin/stop-impersonating",
 ]);
 
-// Better Auth's admin routes check the actor's permission but never the
-// target's rank; this adds the rank rule (see mayAct) in front of all of them.
-const roleHierarchy = createAuthMiddleware(async (ctx) => {
+const beforeAuth = createAuthMiddleware(async (ctx) => {
+  // Removing the mailer stops new requests. Reject previously issued links too.
+  if (ctx.path === "/reset-password" || ctx.path === "/reset-password/:token") {
+    throw APIError.fromStatus("NOT_FOUND");
+  }
+
+  // Better Auth's admin routes check the actor's permission but never the
+  // target's rank; this adds the rank rule (see mayAct) in front of all of them.
   if (!ctx.path.startsWith("/admin/") || NO_TARGET.has(ctx.path)) return;
   const session = await getAuthoritativeSessionFromCtx(ctx);
   if (!session) throw APIError.fromStatus("UNAUTHORIZED");
@@ -63,23 +76,6 @@ const roleHierarchy = createAuthMiddleware(async (ctx) => {
   }
 });
 
-// ponytail: Resend's HTTP API over fetch, no SDK. Without a key (local, CI,
-// previews) the message is logged instead; production refuses to drop it.
-async function sendEmail(to: string, subject: string, text: string) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    if (process.env.VERCEL_ENV === "production") throw new Error("RESEND_API_KEY is not set");
-    console.info(`[email] to=${to} subject=${subject}\n${text}`);
-    return;
-  }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to, subject, text }),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
-}
-
 // Each preview deploy gets a fresh *.vercel.app URL. Trust exactly this
 // deployment's own URL (a Vercel system env var), never a wildcard.
 const preview =
@@ -87,23 +83,65 @@ const preview =
     ? `https://${process.env.VERCEL_URL}`
     : undefined;
 
+const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+export const googleConfigured = !!(clientId && clientSecret && ownerEmail);
+
 export const auth = betterAuth({
+  socialProviders: clientId && clientSecret && ownerEmail
+    ? { google: { clientId, clientSecret } }
+    : {},
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      // An old password account can be unverified. Only the fresh, verified
+      // Google identity below may claim it, after revoking its old sessions.
+      requireLocalEmailVerified: false,
+    },
+  },
+  user: {
+    async validateUserInfo({ user, source }) {
+      const rejected = { error: "owner_only" };
+      if (!verifiedGoogleOwner(user, source)) return rejected;
+      if (source.action === "create-user") return;
+      const id = user.id;
+      if (!id) return rejected;
+      return db.transaction(async (tx) => {
+        const match = eq(schema.user.id, id);
+        const [current] = await tx.select().from(schema.user).where(match).for("update");
+        if (!current || current.banned || !matchesOwner(current.email)) return rejected;
+        const linking = source.action === "link-account";
+        if (linking) {
+          await tx.delete(schema.account).where(
+            and(eq(schema.account.userId, id), eq(schema.account.providerId, "credential")),
+          );
+        }
+        if (linking || !isOwnerSession({ user: current })) {
+          await tx.delete(schema.session).where(eq(schema.session.userId, id));
+          await tx.update(schema.user).set({ role: "owner", emailVerified: true }).where(match);
+        }
+      });
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        async before(user, ctx) {
+          if (!canProvisionOwner(user, ctx)) throw APIError.fromStatus("FORBIDDEN");
+          return { data: { ...user, email: ownerEmail, role: "owner" } };
+        },
+      },
+    },
+  },
   baseURL: preview ?? process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
   }),
   emailAndPassword: {
-    enabled: true,
-    revokeSessionsOnPasswordReset: true,
-    // ponytail: the send is awaited, so response time hints whether an
-    // account exists; open sign-up already tells anyone that.
-    sendResetPassword: ({ user, url }) =>
-      sendEmail(
-        user.email,
-        "Reset your Otohime password",
-        `Someone asked to reset the password for ${user.email}.\n\nChoose a new one here (the link works for an hour):\n${url}\n\nIf it wasn't you, ignore this email; nothing changes.`,
-      ),
+    enabled: false,
+    disableSignUp: true,
   },
   trustedOrigins: [
     process.env.BETTER_AUTH_URL ?? "http://localhost:4000",
@@ -113,5 +151,5 @@ export const auth = betterAuth({
   ],
   // adminRoles also makes owners need impersonate-admins to be impersonated.
   plugins: [admin({ ac, roles, adminRoles: ["owner", "admin"] })],
-  hooks: { before: roleHierarchy },
+  hooks: { before: beforeAuth },
 });

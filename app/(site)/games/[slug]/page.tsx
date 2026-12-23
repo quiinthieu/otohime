@@ -7,10 +7,11 @@ export default async function GamePage({
 }: PageProps<"/games/[slug]">) {
   const { slug } = await params;
   if (!gameFor(slug)) notFound();
-  const { tab, find } = await searchParams;
+  const { tab, find, preview } = await searchParams;
   return (
     <ArchivePage
       slug={slug}
+      preview={preview === "visitor"}
       tab={typeof tab === "string" ? tab : undefined}
       find={typeof find === "string" ? find : undefined}
     />

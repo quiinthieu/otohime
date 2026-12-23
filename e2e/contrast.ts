@@ -11,6 +11,7 @@ function luminance([r, g, b]: number[]) {
 // Keep layout, washes, grain and translucent surfaces intact. Sample the
 // actual background under each line of text with just the glyphs hidden.
 export async function checkContrast(page: Page) {
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.getByRole("button", { name: "Global search" }).press("Tab");
   const theme = page.getByLabel("Theme");
   assert.ok(await theme.evaluate((el) => el.matches(":focus-visible")));
@@ -59,7 +60,8 @@ export async function checkContrast(page: Page) {
       if (
         !el ||
         !node.textContent?.trim() ||
-        el.closest("script,style,option,svg,.sr-only,[hidden]")
+        el.closest("script,style,option,svg,.sr-only,[hidden]") ||
+        (el.closest("details:not([open])") && !el.closest("summary"))
       )
         continue;
       const style = getComputedStyle(el);

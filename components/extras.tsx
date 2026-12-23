@@ -131,7 +131,7 @@ export function Snapshot({ p, disabled, owner, save }: Controls) {
   }
   return (
     <details className="panel" open>
-      <summary className="panel-head">Character Snapshot · Public</summary>
+      <summary className="panel-head">Character Snapshot · Notes and next steps are private</summary>
       <form
         className="fields inset"
         onSubmit={async (e) => {

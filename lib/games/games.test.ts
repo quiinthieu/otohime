@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { games, empty, rules } from "./registry.ts";
 import {
   apply,
-  denied,
   exportCode,
   parseImport,
   validate,
@@ -154,13 +153,6 @@ test("reject malformed, polluted, oversize, out of range and cross-tracker data"
   ])
     assert.throws(() => validate("oot", p));
 });
-test("only Better Auth owners write", () => {
-  assert.equal(denied(null), 401);
-  for (const role of ["admin", "user", "owner,user", null])
-    assert.equal(denied({ user: { role } }), 403);
-  assert.equal(denied({ user: { role: "owner" } }), 0);
-});
-
 test("reject malformed OOT preferences, merge stars, replace only Gwent", () => {
   const full = {
     checked: {},

@@ -7,15 +7,15 @@ import type { Archive, Progress } from "@/lib/games/model";
 import { Hub } from "./hub";
 import { TrackerView } from "./tracker";
 import { Dialog, Import } from "./dialogs";
-export function Studio({
+import { PreviewControl } from "./games/preview-control";
+
+export function OwnerEditor({
   initial,
-  owner,
   slug,
   tab,
   find,
 }: {
   initial: Archive;
-  owner: boolean;
   slug?: string;
   tab?: string;
   find?: string;
@@ -57,7 +57,7 @@ export function Studio({
   // Apply taps immediately, but send them in order. Only the tail of the
   // queue can replace the optimistic view with the server's archive.
   function send(path: string, data: Progress, patchSlug?: string) {
-    if (!owner || (!patchSlug && queue.current)) return Promise.resolve(false);
+    if (!patchSlug && queue.current) return Promise.resolve(false);
     const id = ++sequence.current;
     if (patchSlug) {
       setArchive((prev) => ({
@@ -133,15 +133,12 @@ export function Studio({
               Room 04 · Personal collector archive
             </span>
           )}
-          <span className="status-chip" role="status">
-            {owner
-              ? busy
-                ? "Saving…"
-                : error
-                  ? "Sync error"
-                  : "Owner · Synced"
-              : "Public Read-Only"}
-          </span>
+          <div className="actions">
+            <PreviewControl disabled={busy} />
+            <span className="status-chip" role="status">
+              {busy ? "Saving…" : error ? "Sync error" : "Owner · Synced"}
+            </span>
+          </div>
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="page-head">
@@ -149,7 +146,7 @@ export function Studio({
             <h1 className="page-title">{game?.name ?? "Games Archive"}</h1>
             <p className="page-sub">
               {game?.meta ??
-                "Long-form playthrough checklists backed by Neon PostgreSQL — public read-only viewing with owner-only edits."}
+                "Track each playthrough, save milestones and manage your backups."}
             </p>
           </div>
           <div className="actions">
@@ -168,14 +165,14 @@ export function Studio({
             tab={tab}
             find={find}
             p={archive[game.slug]}
-            owner={owner}
-            disabled={!owner}
+            owner
+            disabled={false}
             save={(delta) => send(game.slug + "/progress", delta, game.slug)}
           />
         ) : (
           <Hub archive={archive} />
         )}
-        {owner && game && (
+        {game && (
           <button className="btn-sm" onClick={() => show("Reset progress")}>
             Reset game
           </button>
@@ -186,7 +183,7 @@ export function Studio({
           {modal === "Import Code" ? (
             <Import
               archive={archive}
-              owner={owner}
+              owner
               saving={busy}
               commit={(raw, mode) => send("import", { raw, mode })}
             />

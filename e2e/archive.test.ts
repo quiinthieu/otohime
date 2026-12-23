@@ -1,3 +1,6 @@
+import { checkContrast } from "./contrast.ts";
+import { makeSignature } from "better-auth/crypto";
+import { ownerEmail } from "../lib/owner.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -42,7 +45,11 @@ async function holdResponse(page: Page, path: string) {
 const focusWindow = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-async function writes(page: Page, status: number) {
+async function writes(
+  page: Page,
+  status: number,
+  origin: string | null = baseURL,
+) {
   for (const [method, path] of [
     ["PATCH", "botw/progress"],
     ["POST", "import"],
@@ -51,7 +58,7 @@ async function writes(page: Page, status: number) {
     const r = await page.request.fetch("/api/games/" + path, {
       method,
       data: {},
-      headers: { Origin: baseURL },
+      headers: origin === null ? {} : { Origin: origin },
     });
     assert.equal(r.status(), status, path);
   }
@@ -59,15 +66,18 @@ async function writes(page: Page, status: number) {
 
 test("public archive, owner saves and Canvas migration", async (t) => {
   const db = new Pool({ connectionString: dbURL });
-  const email = randomUUID() + "@example.test",
-    password = randomUUID();
+  assert.ok(
+    !process.env.VERCEL && !process.env.VERCEL_ENV,
+    "Local test database only",
+  );
+  const id = randomUUID();
+  const email = randomUUID() + "@example.test";
   t.after(async () => {
     try {
-      await db.query(
-        'delete from game_progress where updated_by_user_id in (select id from "user" where email=$1)',
-        [email],
-      );
-      await db.query('delete from "user" where email=$1', [email]);
+      await db.query("delete from game_progress where updated_by_user_id=$1", [
+        id,
+      ]);
+      await db.query('delete from "user" where id=$1', [id]);
     } finally {
       await db.end();
     }
@@ -91,6 +101,36 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       if (m.type() === "error") errors.push(m.text());
     });
   }
+  async function checkView(
+    page: Page,
+    mode: string,
+    width: number,
+    theme: string,
+    path: string,
+  ) {
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      mode + path,
+    );
+    await checkContrast(page);
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({
+        path:
+          process.env.SCREENSHOTS +
+          "/" +
+          mode +
+          "-" +
+          width +
+          "-" +
+          theme +
+          "-" +
+          path.split("/").pop() +
+          ".png",
+        fullPage: true,
+        scale: "css",
+      });
+  }
   for (const width of [1280, 390]) {
     const page = await browser.newPage({
       baseURL,
@@ -98,6 +138,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       deviceScaleFactor: 2,
     });
     observe(page);
+    let polls = 0;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/games/progress")) polls++;
+    });
     for (const theme of ["Light", "Dark"]) {
       await studio(page, paths[0]);
       await page.getByLabel("Theme").selectOption(theme);
@@ -109,79 +153,61 @@ test("public archive, owner saves and Canvas migration", async (t) => {
             .evaluate((e) => e.classList.contains("dark")),
           theme === "Dark",
         );
-        assert.ok(
-          await page
-            .getByText("Public Read-Only", { exact: true })
-            .first()
-            .isVisible(),
-        );
+        await page.locator("main.cabinet").waitFor();
+        await focusWindow(page);
         assert.equal(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-          width,
-          path,
-        );
-        if (path !== paths[0]) {
-          const filters = await page.locator(".filters").evaluate((el) => {
-            const header = document.querySelector(".topbar")!;
-            window.scrollBy(0, el.getBoundingClientRect().bottom + 100);
-            const { top, bottom } = el.getBoundingClientRect();
-            const headerBottom = header.getBoundingClientRect().bottom;
-            const position = getComputedStyle(el).position;
-            window.scrollTo(0, 0);
-            return { top, bottom, headerBottom, position };
-          });
-          if (width === 390) {
-            assert.equal(filters.position, "static");
-            assert.ok(filters.bottom <= 0, "Filters should scroll out of view");
-          } else {
-            assert.equal(filters.position, "sticky");
-            assert.equal(filters.top, filters.headerBottom);
-          }
-          assert.ok(await page.locator(".entry input").first().isDisabled());
-          await page.getByLabel("Search tracker").fill("abcdef-no-match");
-          await page.getByText(/No results/).waitFor();
-          await page.getByLabel("Search tracker").clear();
-          if (path.endsWith("witcher-3")) {
-            await page.getByText("Cutoffs Guide", { exact: true }).click();
-            await page
-              .getByRole("dialog")
-              .getByText(/Isle of Mists/)
-              .first()
-              .waitFor();
-            await page.keyboard.press("Escape");
-          }
-          await page.locator(".seg-item").nth(1).click();
           await page
-            .locator(".seg-item.on")
-            .filter({ hasText: /Upgrades|Fairy|Gwent/ })
+            .locator("main input,main textarea,.game-bar,.preview-ribbon")
+            .count(),
+          0,
+        );
+        assert.doesNotMatch(
+          await page.locator("main").innerText(),
+          /Import Gemini|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
+        );
+        await checkView(page, "visitor", width, theme, path);
+        if (path === paths[0]) {
+          assert.equal(await page.locator(".world-plate").count(), 3);
+          await page.getByText(/3 Worlds · 688 Milestones/i).waitFor();
+        } else if (path === paths[1]) {
+          assert.equal(await page.locator(".relic").count(), 11);
+          for (const name of ["Base", "DLC", "Amiibo", "Maxed ★★★★", "All"]) {
+            await page.getByRole("button", { name, exact: true }).click();
+            assert.equal(
+              await page.locator(".armory section").count(),
+              { Base: 21, DLC: 8, Amiibo: 8, "Maxed ★★★★": 0, All: 38 }[name],
+            );
+          }
+          await page.locator(".cookbook summary").first().click();
+          await page.locator("details[open] .recipe").first().waitFor();
+          await checkContrast(page);
+        } else if (path === paths[2]) {
+          await page
+            .locator(".disciplines")
+            .getByText(/Beans planted/)
             .waitFor();
+          await page.getByText("7. Beans & Bugs").waitFor();
+          assert.equal(await page.locator(".staff span").count(), 8);
+          assert.equal(await page.locator(".plots .case").count(), 8);
+        } else {
           assert.equal(
-            await page.evaluate(() => document.documentElement.scrollWidth),
-            width,
+            await page
+              .locator(".dossier div")
+              .filter({ hasText: "Level & Coin" })
+              .locator("dd")
+              .innerText(),
+            "—",
           );
-        }
-        const shot =
-          width === 1280
-            ? theme === "Light"
-              ? paths[0]
-              : paths[1]
-            : theme === "Light"
-              ? paths[2]
-              : paths[3];
-        if (path === shot && process.env.SCREENSHOTS) {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({
-            path:
-              process.env.SCREENSHOTS +
-              "/" +
-              (width === 1280 ? "desktop" : "mobile") +
-              "-" +
-              theme.toLowerCase() +
-              ".png",
-          });
+          assert.equal(await page.locator(".vial").count(), 12);
+          assert.equal(await page.locator(".chronicle .case").count(), 7);
+          assert.equal(
+            await page.locator(".quadrants").first().locator(".case").count(),
+            4,
+          );
         }
       }
     }
+    assert.equal(polls, 0);
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
     await page.reload();
     await page.waitForFunction(
@@ -198,7 +224,8 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       .first()
       .click();
     await page
-      .getByRole("checkbox", { name: "Meat Skewer", exact: true })
+      .locator(".catalog-match")
+      .getByText("Meat Skewer", { exact: true })
       .waitFor();
     await writes(page, 401);
     await page.close();
@@ -225,31 +252,65 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(await page.getByLabel("Theme").inputValue(), "System");
   await page.getByLabel("Theme").selectOption("Dark");
   await page.locator("html.dark").waitFor();
-  const created = await page.request.post("/api/auth/sign-up/email", {
-    headers: { Origin: baseURL },
-    data: { email, password, name: "Archive test" },
-  });
-  assert.equal(created.status(), 200);
-  await writes(page, 403);
-  await page.context().clearCookies();
-  await db.query("update \"user\" set role='owner' where email=$1", [email]);
-  await studio(page, paths[1]);
-  await page.getByRole("link", { name: "Sign In" }).click();
-  await page.waitForURL("**/sign-in?next=%2Fgames%2Fbotw");
-  const padding = await page
-    .locator("[name=password]")
-    .evaluate((input) => parseFloat(getComputedStyle(input).paddingRight));
-  assert.ok(
-    padding >=
-      (await page
-        .locator(".reveal")
-        .evaluate((button) => button.clientWidth + 10)),
+  for (const address of [email, ownerEmail]) {
+    const created = await page.request.post("/api/auth/sign-up/email", {
+      headers: { Origin: baseURL },
+      data: { email: address, password: randomUUID(), name: "Archive test" },
+    });
+    assert.ok(
+      [400, 403, 404].includes(created.status()),
+      String(created.status()),
+    );
+  }
+
+  // Real Better Auth sessions, seeded only in the loopback test database.
+  // No test route, provider or credential in the deployed application.
+  await db.query(
+    `insert into "user" (id,name,email,role,email_verified) values ($1,'Archive test',$2,'owner',true)`,
+    [id, ownerEmail],
   );
-  if (process.env.SCREENSHOTS)
-    await page.screenshot({ path: process.env.SCREENSHOTS + "/sign-in.png" });
-  await page.locator("[name=email]").fill(email);
-  await page.locator("[name=password]").fill(password);
-  await page.getByRole("button", { name: /Log in/ }).click();
+  // A live owner row is required to catch reset emails and token creation.
+  const reset = await page.request.post("/api/auth/request-password-reset", {
+    headers: { Origin: baseURL },
+    data: { email: ownerEmail },
+  });
+  assert.equal(reset.status(), 400);
+  assert.equal((await reset.json()).code, "RESET_PASSWORD_DISABLED");
+  assert.equal(
+    (
+      await db.query(
+        "select id from verification where identifier like 'reset-password:%'",
+      )
+    ).rowCount,
+    0,
+  );
+  const redeem = await page.request.post("/api/auth/reset-password", {
+    headers: { Origin: baseURL },
+    data: { token: randomUUID(), newPassword: randomUUID() },
+  });
+  assert.equal(redeem.status(), 404);
+  await db.query('update "user" set email=$1 where id=$2', [email, id]);
+
+  const token = randomUUID();
+  await db.query(
+    `insert into "session" (id,token,user_id,expires_at,updated_at) values ($1,$2,$3,now()+interval '1 hour',now())`,
+    [randomUUID(), token, id],
+  );
+  const signature = await makeSignature(token, process.env.BETTER_AUTH_SECRET!);
+  await page.context().addCookies([
+    {
+      url: baseURL,
+      name: "better-auth.session_token",
+      value: encodeURIComponent(token + "." + signature),
+      httpOnly: true,
+    },
+  ]);
+  await writes(page, 403);
+  await db.query('update "user" set email=$1 where id=$2', [ownerEmail, id]);
+  await writes(page, 403, null);
+  await writes(page, 403, "https://other.example");
+  await studio(page, paths[1]);
+  await page.locator('.topbar a[href="/account"]').waitFor();
   await page.getByText("Owner · Synced").waitFor();
   assert.equal(new URL(page.url()).pathname, paths[1]);
   const clickSave = async (
@@ -346,6 +407,88 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const snapshot = page.waitForRequest("**/api/games/witcher-3/progress");
   await clickSave("Save snapshot");
   assert.deepEqual((await snapshot).postDataJSON(), { Region: "Novigrad" });
+  await page.getByLabel("Notes", { exact: true }).fill("private journal 515");
+  await page
+    .getByLabel("Next steps", { exact: true })
+    .fill("private plans 515");
+  await clickSave("Save snapshot");
+  const saved = await (await page.request.get("/api/games/progress")).json();
+  assert.equal(saved["witcher-3"].Notes, "private journal 515");
+  assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
+  const guest = await browser.newPage({ baseURL });
+  observe(guest);
+  const publicData = await (
+    await guest.request.get("/api/games/progress")
+  ).json();
+  assert.equal(publicData["witcher-3"].Region, "Novigrad");
+  assert.ok(
+    !("Notes" in publicData["witcher-3"]) &&
+      !("Next steps" in publicData["witcher-3"]),
+  );
+  for (const path of paths) {
+    for (const rsc of ["0", "1"]) {
+      const response = await guest.request.get(path + "?tab=loot", {
+        headers: { RSC: rsc },
+      });
+      assert.equal(response.status(), 200);
+      assert.doesNotMatch(await response.text(), /private (journal|plans) 515/);
+    }
+  }
+  for (const [code, expected] of [
+    ["owner_only", "This Google account cannot open the editor."],
+    ["untrusted-value", "Google sign-in did not finish. Please try again."],
+  ]) {
+    await studio(
+      guest,
+      "/sign-in?error=" + code + "&error_description=untrusted-value",
+    );
+    assert.equal(
+      await guest.locator('main [role="alert"]').innerText(),
+      expected,
+    );
+    assert.doesNotMatch(
+      await guest.locator("main").innerText(),
+      /untrusted-value/,
+    );
+  }
+  await studio(guest, paths[3]);
+  await guest.keyboard.press("Control+k");
+  await guest.getByLabel("Search the site").fill("private journal 515");
+  await guest.getByText("0 results").waitFor();
+  await guest.close();
+  // Start with both saved fields in the editor's inline server payload.
+  await studio(page, paths[3] + "?tab=loot");
+  const editor = await page.content();
+  assert.match(editor, /private journal 515/);
+  assert.match(editor, /private plans 515/);
+  await page.getByRole("button", { name: "Preview as Visitor" }).click();
+  await page.locator(".preview-ribbon").waitFor();
+  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
+  await page.locator(".dossier").getByText("Novigrad").waitFor();
+  await page.locator(".dossier").getByText("Lv 7", { exact: true }).waitFor();
+  assert.equal(await page.locator("main textarea,main input").count(), 0);
+  const previewCookie = (await page.context().cookies()).find(
+    (c) => c.name === "otohime_games_mode",
+  );
+  assert.equal(previewCookie?.path, "/games");
+  assert.equal(previewCookie?.sameSite, "Lax");
+  const previewResponse = await page.request.get(paths[3]);
+  assert.doesNotMatch(
+    await previewResponse.text(),
+    /private (journal|plans) 515/,
+  );
+  await page.getByRole("link", { name: "All Worlds" }).click();
+  await page.locator(".world-plates").waitFor();
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  await studio(page, paths[3] + "?tab=loot&preview=visitor");
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  assert.equal(new URL(page.url()).searchParams.has("preview"), false);
+  assert.equal(
+    await page.locator('textarea[name="Notes"]').inputValue(),
+    "private journal 515",
+  );
   await studio(page, paths[3] + "?tab=skills");
   await clickSave("Place of Power 1", "checkbox");
   const codes = [
@@ -419,6 +562,77 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     "necrophage:superior",
   ])
     assert.equal(data["witcher-3"][id], 1);
+  const inspector = await browser.newPage({
+    baseURL,
+    storageState: await page.context().storageState(),
+  });
+  observe(inspector);
+  for (const width of [1280, 390]) {
+    await inspector.setViewportSize({
+      width,
+      height: width === 390 ? 844 : 920,
+    });
+    for (const theme of ["Light", "Dark"]) {
+      for (const path of paths) {
+        await studio(inspector, path);
+        await inspector.getByLabel("Theme").selectOption(theme);
+        await inspector.locator(".archive").waitFor();
+        await checkView(inspector, "editor", width, theme, path);
+        await inspector.getByText("Preview as Visitor").click();
+        await inspector.locator(".preview-ribbon").waitFor();
+        await inspector.locator(".cabinet").waitFor();
+        await checkView(inspector, "preview", width, theme, path);
+        await inspector
+          .getByRole("button", { name: "Return to Editor" })
+          .click();
+        await inspector.locator(".archive").waitFor();
+        if (path !== paths[0] && theme === "Light")
+          await checkEditor(inspector, path, width);
+      }
+    }
+  }
+  await inspector.close();
+  async function checkEditor(page: Page, path: string, width: number) {
+    const filters = await page.locator(".filters").evaluate((el) => {
+      const header = document.querySelector(".topbar")!;
+      window.scrollBy(0, el.getBoundingClientRect().bottom + 100);
+      const { top, bottom } = el.getBoundingClientRect();
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const position = getComputedStyle(el).position;
+      window.scrollTo(0, 0);
+      return { top, bottom, headerBottom, position };
+    });
+    if (width === 390) {
+      assert.equal(filters.position, "static");
+      assert.ok(filters.bottom <= 0, "Filters should scroll out of view");
+    } else {
+      assert.equal(filters.position, "sticky");
+      assert.equal(filters.top, filters.headerBottom);
+    }
+    assert.ok(await page.locator(".entry input").first().isEnabled());
+    await page.getByLabel("Search tracker").fill("abcdef-no-match");
+    await page.getByText(/No results/).waitFor();
+    await page.getByLabel("Search tracker").clear();
+    if (path.endsWith("witcher-3")) {
+      await page.getByText("Cutoffs Guide", { exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/Isle of Mists/)
+        .first()
+        .waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page.locator(".seg-item").nth(1).click();
+    await page
+      .locator(".seg-item.on")
+      .filter({ hasText: /Upgrades|Fairy|Gwent/ })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+
   await page.goto("/account", { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Account" }).waitFor();
   await page.getByText("This device").waitFor();
@@ -437,7 +651,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     });
   await page.getByRole("button", { name: "Sign Out", exact: true }).click();
   await page.waitForURL(baseURL + "/");
-  await page.getByRole("link", { name: "Sign In" }).waitFor();
+  await page.locator('footer a[href="/sign-in"]').waitFor();
   await writes(page, 401);
   assert.deepEqual(errors, []);
 });

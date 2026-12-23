@@ -1,8 +1,14 @@
 import { connection } from "next/server";
-import { readArchive } from "@/lib/games/store";
+import { getSession } from "@/lib/dal";
+import { isOwnerSession } from "@/lib/owner";
+import { readOwnerArchive, readPublicArchive } from "@/lib/games/store";
+
 export async function GET() {
   await connection();
-  return Response.json(await readArchive(), {
-    headers: { "Cache-Control": "no-store" },
+  const { archive } = isOwnerSession(await getSession())
+    ? await readOwnerArchive()
+    : await readPublicArchive();
+  return Response.json(archive, {
+    headers: { "Cache-Control": "private, no-store" },
   });
 }
