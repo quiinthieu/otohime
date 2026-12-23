@@ -126,10 +126,10 @@ async function checkHome(page: Page, width: number) {
       "auto",
     );
     if (href === "/games") {
-      await page.locator('.g-name[href="/games/botw"]').click();
-      await page.getByLabel("Search tracker").waitFor();
+      await page.locator('.world-plate a[href="/games/botw"]').click();
+      await page.locator(".armory:visible").waitFor();
       await page.locator('nav[aria-label=Games] a[href="/games"]').click();
-      await page.locator(".ledger:visible").waitFor();
+      await page.locator(".world-plates:visible").waitFor();
     }
     await page.locator('nav a[href="/"]').click();
     await page.waitForURL(baseURL + "/");

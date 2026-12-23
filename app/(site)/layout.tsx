@@ -1,5 +1,6 @@
 import "../atelier.css";
 import "../archive.css";
+import "../cabinet.css";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { isOwnerSession } from "@/lib/owner";

@@ -18,7 +18,10 @@ for path in / /work /projects /notes /notes/{backfills-are-a-feature,on-twos,the
   /games /games/{botw,oot,witcher-3} /sign-in /forgot-password /reset-password /account; do
   case "$path" in
     /) marker="Otohime Observatory" ;;
-    /games*) marker="Public Read-Only" ;;
+    /games) marker="Earned Highlights" ;;
+    /games/botw) marker="Hyrule Cookbook" ;;
+    /games/oot) marker="Gold Skulltula Reward Ladder" ;;
+    /games/witcher-3) marker="Gwent Cabinet" ;;
     /account|/sign-in) marker='data-google-sign-in=' ;;
     *) marker='name="build-sha"' ;;
   esac

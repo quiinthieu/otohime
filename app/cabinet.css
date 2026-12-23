@@ -1,0 +1,546 @@
+/* Collector's Cabinet */
+.cabinet {
+  --accent: var(--plum);
+  padding-top: 10px;
+}
+.cabinet [data-world="botw"],
+.cabinet[data-world="botw"] {
+  --accent: var(--sage);
+}
+.cabinet [data-world="oot"],
+.cabinet[data-world="oot"] {
+  --accent: var(--lavender);
+}
+.cabinet h1 {
+  font-size: clamp(34px, 4vw, 50px);
+  line-height: 1.08;
+  margin: 10px 0 14px;
+}
+.cabinet h2 {
+  font-size: 30px;
+}
+.cabinet h3 {
+  font-size: 20px;
+}
+.cabinet header > .index,
+.disciplines b,
+.cabinet [data-tree="red"] {
+  color: var(--plum);
+}
+.cabinet [data-tree="green"],
+.disciplines span:nth-child(3) b {
+  color: var(--sage);
+}
+.cabinet [data-tree="blue"] {
+  color: var(--lavender);
+}
+.cabinet [data-tree="brown"],
+.disciplines span:nth-child(2) b,
+.folio-intro .index {
+  color: var(--gold);
+}
+.cabinet .index {
+  font: 11px/1.55 var(--mono);
+  letter-spacing: 0.095em;
+}
+.folio-intro,
+.plate-meta,
+.plate-foot,
+.exhibition-title,
+.exhibit-caption,
+.piece,
+.armory header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.folio-intro,
+.exhibit-caption {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.folio-intro p {
+  max-width: 660px;
+  font-size: 16px;
+}
+.folio-intro .index,
+.relic-tags span {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+.folio-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 24px 0 34px;
+  border-block: 1px solid var(--rule);
+}
+.folio-strip > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-self: stretch;
+  justify-content: flex-end;
+  padding: 18px 0 16px;
+}
+.folio-strip > div + div {
+  border-left: 1px solid var(--rule);
+  padding-left: 20px;
+}
+.folio-strip dd {
+  font: 30px/1.15 var(--serif);
+  margin-bottom: 4px;
+}
+.folio-strip small {
+  font-size: 17px;
+  color: var(--muted);
+}
+.cabinet .knot::before {
+  top: 16px;
+}
+.case-grid,
+.quadrants,
+.oil-rack,
+.dossier {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.case {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+.world-plates {
+  gap: 20px;
+}
+.world-plate {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+}
+.plate-meta {
+  align-items: flex-start;
+}
+.plate-meta em {
+  color: var(--gold);
+  font: italic 22px var(--serif);
+}
+.plate-meta .index,
+.plate-foot.index,
+.case .index {
+  font-size: 10px;
+}
+.orbit-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 60px;
+  aspect-ratio: 1;
+  font: 12px var(--mono);
+}
+.orbit-dial svg {
+  width: 100%;
+  position: absolute;
+  inset: 0;
+}
+.world-plate h2 {
+  font-size: clamp(23px, 2.05vw, 28px);
+  margin: 18px 0 9px;
+}
+.world-plate p {
+  flex: 1;
+  line-height: 1.6;
+}
+.relic-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0 18px;
+}
+.relic-tags span {
+  background: var(--paper-elev);
+  font: 11px var(--mono);
+  padding: 4px 8px;
+  color: var(--ink-2);
+}
+.cabinet .earned {
+  color: var(--gold);
+  border-color: var(--thread);
+  background: linear-gradient(var(--gold-wash), transparent), var(--surface);
+}
+.plate-foot {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  flex-wrap: wrap;
+}
+.plate-foot a {
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 3px;
+}
+.plate-foot a:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.exhibition-title {
+  padding: 12px 0 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.exhibition-title .orbit-dial {
+  flex-basis: 84px;
+  font: 24px var(--serif);
+}
+.disciplines {
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+  font: 12px var(--mono);
+}
+.disciplines b {
+  color: var(--accent);
+  font-weight: 500;
+}
+.exhibit,
+.duet,
+.catalog-match {
+  margin-top: 30px;
+}
+.exhibit-caption {
+  margin-bottom: 14px;
+}
+.pedestal,
+.chapters {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.relic {
+  text-align: center;
+  padding: 14px 8px;
+}
+.relic > span {
+  font: 21px Georgia;
+  color: var(--gold);
+}
+.relic h3 {
+  font-size: 17px;
+  margin: 6px 0;
+  color: var(--ink);
+}
+.awaiting {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+.awaiting h3,
+.rank span {
+  color: var(--muted);
+}
+.cabinet .subcase {
+  margin: 18px 0 10px;
+}
+.gallery-filters button[aria-pressed="true"] {
+  background: var(--sage);
+  color: var(--paper);
+  border-color: var(--sage);
+}
+.armory header {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.armory header .index {
+  color: var(--lavender);
+}
+.piece {
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.piece [role="img"] {
+  color: var(--gold);
+}
+.rank {
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+.cabinet-rule {
+  height: 3px;
+  background: var(--rule);
+  margin: 9px 0 4px;
+}
+.cabinet-rule div {
+  height: 100%;
+  background: var(--accent);
+}
+.cookbook {
+  align-items: start;
+}
+.cookbook .case {
+  padding: 12px;
+}
+.cookbook summary {
+  font: 17px var(--serif);
+}
+.cookbook details[open] {
+  grid-column: 1/-1;
+}
+.recipe,
+.quadrants p {
+  border-top: 1px solid var(--rule);
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: 12px;
+}
+.recipe p,
+.catalog-match p {
+  white-space: pre-line;
+}
+.duet,
+.quadrants,
+.dossier {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.duet > .case {
+  padding: 22px;
+}
+.duet h2 {
+  margin: 5px 0 16px;
+}
+.quadrants,
+.oil-rack {
+  gap: 9px;
+}
+.quadrants .case,
+.oil-rack .case {
+  padding: 11px;
+  background: transparent;
+}
+.quadrants h3 {
+  font-size: 17px;
+}
+.dossier div {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 9px;
+}
+.dossier dd,
+.thoughts p {
+  font: 19px var(--serif);
+  margin-top: 4px;
+}
+.chronicle,
+.plots {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.vial {
+  --oil: var(--muted);
+  font-size: 12px;
+}
+.vial[data-tier="Superior"] {
+  --oil: var(--gold);
+}
+.vial[data-tier="Enhanced"] {
+  --oil: var(--sage);
+}
+.vial[data-tier="Basic"] {
+  --oil: var(--lavender);
+}
+.vial .index {
+  color: var(--oil);
+}
+.vial::before {
+  content: "";
+  float: right;
+  margin: 4px 0 0 5px;
+  width: 8px;
+  height: 14px;
+  border: 1px solid var(--oil);
+  border-radius: 2px;
+  box-shadow: 0 -4px 0 -2px var(--oil);
+  background: linear-gradient(transparent 38%, var(--oil) 38%);
+}
+.vial[data-tier="Uncrafted"]::before {
+  background: none;
+}
+.thoughts p {
+  font-size: 34px;
+  color: var(--gold);
+}
+.staff {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  margin: 34px 0 20px;
+  height: 41px;
+  background: repeating-linear-gradient(
+    var(--thread) 0 1px,
+    transparent 1px 10px
+  );
+}
+.staff span {
+  position: relative;
+  width: 22px;
+  text-align: center;
+  font: 14px/22px var(--mono);
+  background: var(--paper-elev);
+  color: var(--lavender);
+  border-radius: 50%;
+}
+.preview-ribbon {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 22;
+  height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  color: var(--plum);
+  border-bottom: 1px solid var(--plum);
+  background: linear-gradient(var(--rose-wash), var(--rose-wash)), var(--paper);
+}
+.preview-ribbon .btn-sm {
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: inherit;
+  border-color: currentColor;
+}
+body:has(.preview-ribbon) .topbar {
+  margin-top: 46px;
+  top: 46px;
+}
+body:has(.topbar a[href="/account"]) .colophon a[href="/sign-in"] {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .world-plate {
+    padding: 16px;
+  }
+  .world-plates {
+    gap: 12px;
+  }
+  .six,
+  .pedestal,
+  .chapters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .duet {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 899px) {
+  .world-plates {
+    grid-template-columns: 1fr;
+  }
+  .armory,
+  .chronicle,
+  .plots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .folio-strip {
+    grid-template-columns: 1fr 1fr;
+    margin: 16px 0;
+  }
+  .folio-strip > div {
+    padding: 10px 0;
+  }
+  .folio-strip > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: none;
+  }
+  .folio-strip > div:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+  .folio-strip dd {
+    font-size: 24px;
+  }
+  .folio-strip small {
+    font-size: 14px;
+  }
+  .folio-intro p {
+    font-size: 14px;
+  }
+  .plate-meta .index,
+  .world-plate .orbit-dial svg {
+    display: none;
+  }
+  .world-plate .orbit-dial {
+    aspect-ratio: auto;
+    flex-basis: auto;
+    color: var(--accent);
+  }
+  .world-plate h2 {
+    margin: 0 0 8px;
+  }
+  .world-plate p {
+    font-size: 13px;
+  }
+  .world-plate .relic-tags {
+    margin: 10px 0;
+  }
+  .world-plate .plate-foot {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 630px) {
+  .cabinet {
+    padding-top: 0;
+  }
+  .case-grid,
+  .armory {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .six,
+  .pedestal,
+  .chapters,
+  .plots,
+  .chronicle,
+  .oil-rack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cabinet .index {
+    font-size: 10px;
+    letter-spacing: 0.065em;
+  }
+  .cabinet .exhibition-title .orbit-dial {
+    flex-basis: 58px;
+    font-size: 18px;
+  }
+  .cabinet h2 {
+    font-size: 25px;
+  }
+  .cabinet .world-plate h2 {
+    font-size: 23px;
+  }
+  .cabinet nav {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .case,
+  .duet > .case {
+    padding: 13px;
+  }
+  .quadrants .case {
+    padding: 9px;
+  }
+  .quadrants h3 {
+    font-size: 16px;
+  }
+  .exhibit-caption {
+    gap: 5px;
+  }
+  .preview-ribbon {
+    font-size: 10px;
+    gap: 10px;
+    letter-spacing: 0.04em;
+  }
+  .preview-ribbon .btn-sm {
+    padding: 5px 8px;
+  }
+}

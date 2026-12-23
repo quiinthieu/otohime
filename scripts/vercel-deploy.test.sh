@@ -38,6 +38,18 @@ const server = createServer((req, res) => {
     if (mode.startsWith("missing:")) delete body[mode.slice(8)];
     res.end(JSON.stringify(body)); return;
   }
+  if (req.url.startsWith("/smoke/")) {
+    const path = req.url.slice(6);
+    if (path === "/api/health") res.end(JSON.stringify({ok:true,sha}));
+    else if (path === "/api/games/progress") res.end(JSON.stringify({botw:{},oot:{}, "witcher-3":fixture.mode==="private"?{Notes:"hidden"}:{}}));
+    else if (path === "/") res.end("Otohime Observatory");
+    else if (path === "/sign-in" || path === "/account") res.end('<div data-google-sign-in="pending">Google sign-in is awaiting OAuth setup</div>');
+    else if (path.startsWith("/games")) res.end(fixture.mode==="legacy"?"Public Read-Only":({
+      "/games":"Earned Highlights", "/games/botw":"Hyrule Cookbook", "/games/oot":"Gold Skulltula Reward Ladder", "/games/witcher-3":"Gwent Cabinet"
+    })[path]);
+    else res.end('name="build-sha"');
+    return;
+  }
   if (req.url === "/health") {
     ++healthReads;
     res.end(fixture.health === "transition" ? JSON.stringify({ ok: true, sha: healthReads < 5 ? "old-sha" : sha }) : fixture.health);
@@ -168,5 +180,12 @@ check "deployment shell and adapter parse without executing" 'bash -n "$here/ver
 printf 'if then\n' >"$work/invalid.sh"
 check "syntax negative control rejects malformed Bash" '! bash -n "$work/invalid.sh" 2>/dev/null'
 check "missing GITHUB_SHA is refused before upload" '! GITHUB_SHA= bash "$here/vercel-deploy.sh" >/dev/null 2>&1'
+smoke_fixture() {
+  printf '{"name":"smoke","mode":"%s"}' "$1" > "$work/fixture.json"
+  VERCEL_SMOKE=0 bash "$here/verify-deploy.sh" "$base/smoke" "$SHA" > "$work/smoke.log" 2>&1
+}
+check "cabinet and pending Google setup pass public smoke" 'smoke_fixture cabinet'
+check "old tracker fails public smoke" '! smoke_fixture legacy'
+check "private fields fail public smoke" '! smoke_fixture private'
 if [ "$assertions" -eq 0 ] || [ "$failures" -ne 0 ]; then echo "# $failures assertions failed"; exit 1; fi
 echo "# all $assertions assertions passed"

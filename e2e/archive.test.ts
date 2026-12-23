@@ -1,3 +1,4 @@
+import { checkContrast } from "./contrast.ts";
 import { makeSignature } from "better-auth/crypto";
 import { ownerEmail } from "../lib/owner.ts";
 import test from "node:test";
@@ -100,6 +101,36 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       if (m.type() === "error") errors.push(m.text());
     });
   }
+  async function checkView(
+    page: Page,
+    mode: string,
+    width: number,
+    theme: string,
+    path: string,
+  ) {
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      mode + path,
+    );
+    await checkContrast(page);
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({
+        path:
+          process.env.SCREENSHOTS +
+          "/" +
+          mode +
+          "-" +
+          width +
+          "-" +
+          theme +
+          "-" +
+          path.split("/").pop() +
+          ".png",
+        fullPage: true,
+        scale: "css",
+      });
+  }
   for (const width of [1280, 390]) {
     const page = await browser.newPage({
       baseURL,
@@ -107,6 +138,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       deviceScaleFactor: 2,
     });
     observe(page);
+    let polls = 0;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/games/progress")) polls++;
+    });
     for (const theme of ["Light", "Dark"]) {
       await studio(page, paths[0]);
       await page.getByLabel("Theme").selectOption(theme);
@@ -118,79 +153,48 @@ test("public archive, owner saves and Canvas migration", async (t) => {
             .evaluate((e) => e.classList.contains("dark")),
           theme === "Dark",
         );
-        assert.ok(
-          await page
-            .getByText("Public Read-Only", { exact: true })
-            .first()
-            .isVisible(),
-        );
+        await page.locator("main.cabinet").waitFor();
+        await focusWindow(page);
         assert.equal(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-          width,
-          path,
-        );
-        if (path !== paths[0]) {
-          const filters = await page.locator(".filters").evaluate((el) => {
-            const header = document.querySelector(".topbar")!;
-            window.scrollBy(0, el.getBoundingClientRect().bottom + 100);
-            const { top, bottom } = el.getBoundingClientRect();
-            const headerBottom = header.getBoundingClientRect().bottom;
-            const position = getComputedStyle(el).position;
-            window.scrollTo(0, 0);
-            return { top, bottom, headerBottom, position };
-          });
-          if (width === 390) {
-            assert.equal(filters.position, "static");
-            assert.ok(filters.bottom <= 0, "Filters should scroll out of view");
-          } else {
-            assert.equal(filters.position, "sticky");
-            assert.equal(filters.top, filters.headerBottom);
-          }
-          assert.ok(await page.locator(".entry input").first().isDisabled());
-          await page.getByLabel("Search tracker").fill("abcdef-no-match");
-          await page.getByText(/No results/).waitFor();
-          await page.getByLabel("Search tracker").clear();
-          if (path.endsWith("witcher-3")) {
-            await page.getByText("Cutoffs Guide", { exact: true }).click();
-            await page
-              .getByRole("dialog")
-              .getByText(/Isle of Mists/)
-              .first()
-              .waitFor();
-            await page.keyboard.press("Escape");
-          }
-          await page.locator(".seg-item").nth(1).click();
           await page
-            .locator(".seg-item.on")
-            .filter({ hasText: /Upgrades|Fairy|Gwent/ })
-            .waitFor();
+            .locator("main input,main textarea,.game-bar,.preview-ribbon")
+            .count(),
+          0,
+        );
+        assert.doesNotMatch(
+          await page.locator("main").innerText(),
+          /Import Gemini|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
+        );
+        await checkView(page, "visitor", width, theme, path);
+        if (path === paths[0]) {
+          assert.equal(await page.locator(".world-plate").count(), 3);
+          await page.getByText(/3 Worlds · 688 Milestones/i).waitFor();
+        } else if (path === paths[1]) {
+          assert.equal(await page.locator(".relic").count(), 11);
+          for (const name of ["Base", "DLC", "Amiibo", "Maxed ★★★★", "All"]) {
+            await page.getByRole("button", { name, exact: true }).click();
+            assert.equal(
+              await page.locator(".armory section").count(),
+              { Base: 21, DLC: 8, Amiibo: 8, "Maxed ★★★★": 0, All: 38 }[name],
+            );
+          }
+          await page.locator(".cookbook summary").first().click();
+          await page.locator("details[open] .recipe").first().waitFor();
+          await checkContrast(page);
+        } else if (path === paths[2]) {
+          assert.equal(await page.locator(".staff span").count(), 8);
+          assert.equal(await page.locator(".plots .case").count(), 8);
+        } else {
+          assert.equal(await page.locator(".vial").count(), 12);
+          assert.equal(await page.locator(".chronicle .case").count(), 7);
           assert.equal(
-            await page.evaluate(() => document.documentElement.scrollWidth),
-            width,
+            await page.locator(".quadrants").first().locator(".case").count(),
+            4,
           );
-        }
-        const shot =
-          width === 1280
-            ? theme === "Light"
-              ? paths[0]
-              : paths[1]
-            : theme === "Light"
-              ? paths[2]
-              : paths[3];
-        if (path === shot && process.env.SCREENSHOTS) {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({
-            path:
-              process.env.SCREENSHOTS +
-              "/" +
-              (width === 1280 ? "desktop" : "mobile") +
-              "-" +
-              theme.toLowerCase() +
-              ".png",
-          });
         }
       }
     }
+    assert.equal(polls, 0);
     await page.evaluate(() => localStorage.setItem("theme", "dark"));
     await page.reload();
     await page.waitForFunction(
@@ -207,7 +211,8 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       .first()
       .click();
     await page
-      .getByRole("checkbox", { name: "Meat Skewer", exact: true })
+      .locator(".catalog-match")
+      .getByText("Meat Skewer", { exact: true })
       .waitFor();
     await writes(page, 401);
     await page.close();
@@ -257,16 +262,14 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     [randomUUID(), token, id],
   );
   const signature = await makeSignature(token, process.env.BETTER_AUTH_SECRET!);
-  await page
-    .context()
-    .addCookies([
-      {
-        url: baseURL,
-        name: "better-auth.session_token",
-        value: encodeURIComponent(token + "." + signature),
-        httpOnly: true,
-      },
-    ]);
+  await page.context().addCookies([
+    {
+      url: baseURL,
+      name: "better-auth.session_token",
+      value: encodeURIComponent(token + "." + signature),
+      httpOnly: true,
+    },
+  ]);
   await writes(page, 403);
   await db.query('update "user" set email=$1 where id=$2', [ownerEmail, id]);
   await writes(page, 403, null);
@@ -401,6 +404,32 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await guest.getByLabel("Search the site").fill("private journal 515");
   await guest.getByText("0 results").waitFor();
   await guest.close();
+  await page.getByRole("button", { name: "Preview as Visitor" }).click();
+  await page.locator(".preview-ribbon").waitFor();
+  await page.locator(".dossier").getByText("Novigrad").waitFor();
+  assert.equal(await page.locator("main textarea,main input").count(), 0);
+  const previewCookie = (await page.context().cookies()).find(
+    (c) => c.name === "otohime_games_mode",
+  );
+  assert.equal(previewCookie?.path, "/games");
+  assert.equal(previewCookie?.sameSite, "Lax");
+  const previewResponse = await page.request.get(paths[3]);
+  assert.doesNotMatch(
+    await previewResponse.text(),
+    /private (journal|plans) 515/,
+  );
+  await page.getByRole("link", { name: "All Worlds" }).click();
+  await page.locator(".world-plates").waitFor();
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  await studio(page, paths[3] + "?tab=loot&preview=visitor");
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  assert.equal(new URL(page.url()).searchParams.has("preview"), false);
+  assert.equal(
+    await page.locator('textarea[name="Notes"]').inputValue(),
+    "private journal 515",
+  );
   await studio(page, paths[3] + "?tab=skills");
   await clickSave("Place of Power 1", "checkbox");
   const codes = [
@@ -474,6 +503,77 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     "necrophage:superior",
   ])
     assert.equal(data["witcher-3"][id], 1);
+  const inspector = await browser.newPage({
+    baseURL,
+    storageState: await page.context().storageState(),
+  });
+  observe(inspector);
+  for (const width of [1280, 390]) {
+    await inspector.setViewportSize({
+      width,
+      height: width === 390 ? 844 : 920,
+    });
+    for (const theme of ["Light", "Dark"]) {
+      for (const path of paths) {
+        await studio(inspector, path);
+        await inspector.getByLabel("Theme").selectOption(theme);
+        await inspector.locator(".archive").waitFor();
+        await checkView(inspector, "editor", width, theme, path);
+        await inspector.getByText("Preview as Visitor").click();
+        await inspector.locator(".preview-ribbon").waitFor();
+        await inspector.locator(".cabinet").waitFor();
+        await checkView(inspector, "preview", width, theme, path);
+        await inspector
+          .getByRole("button", { name: "Return to Editor" })
+          .click();
+        await inspector.locator(".archive").waitFor();
+        if (path !== paths[0] && theme === "Light")
+          await checkEditor(inspector, path, width);
+      }
+    }
+  }
+  await inspector.close();
+  async function checkEditor(page: Page, path: string, width: number) {
+    const filters = await page.locator(".filters").evaluate((el) => {
+      const header = document.querySelector(".topbar")!;
+      window.scrollBy(0, el.getBoundingClientRect().bottom + 100);
+      const { top, bottom } = el.getBoundingClientRect();
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const position = getComputedStyle(el).position;
+      window.scrollTo(0, 0);
+      return { top, bottom, headerBottom, position };
+    });
+    if (width === 390) {
+      assert.equal(filters.position, "static");
+      assert.ok(filters.bottom <= 0, "Filters should scroll out of view");
+    } else {
+      assert.equal(filters.position, "sticky");
+      assert.equal(filters.top, filters.headerBottom);
+    }
+    assert.ok(await page.locator(".entry input").first().isEnabled());
+    await page.getByLabel("Search tracker").fill("abcdef-no-match");
+    await page.getByText(/No results/).waitFor();
+    await page.getByLabel("Search tracker").clear();
+    if (path.endsWith("witcher-3")) {
+      await page.getByText("Cutoffs Guide", { exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/Isle of Mists/)
+        .first()
+        .waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page.locator(".seg-item").nth(1).click();
+    await page
+      .locator(".seg-item.on")
+      .filter({ hasText: /Upgrades|Fairy|Gwent/ })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+
   await page.goto("/account", { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Account" }).waitFor();
   await page.getByText("This device").waitFor();
