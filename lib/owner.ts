@@ -39,6 +39,20 @@ export function verifiedGoogleOwner(
   );
 }
 
+// A verified email supplied to an admin or password endpoint is not a
+// Google attestation. Provision only through the web OAuth callback.
+export function canProvisionOwner(
+  user: Identity,
+  ctx?: { path?: string; params?: { id?: string } } | null,
+) {
+  return (
+    ctx?.path === "/callback/:id" &&
+    ctx.params?.id === "google" &&
+    matchesOwner(user.email) &&
+    user.emailVerified === true
+  );
+}
+
 export function denied(session: Parameters<typeof isOwnerSession>[0]) {
   return !session ? 401 : isOwnerSession(session) ? 0 : 403;
 }

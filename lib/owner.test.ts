@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  canProvisionOwner,
   isOwnerSession,
   verifiedGoogleOwner,
   denied,
@@ -59,4 +60,15 @@ test("an explicitly blank owner configuration fails closed", async () => {
     if (previous === undefined) delete process.env.OWNER_EMAIL;
     else process.env.OWNER_EMAIL = previous;
   }
+});
+
+test("only the Google callback can provision a verified owner row", () => {
+  const ctx = { path: "/callback/:id", params: { id: "google" } };
+  assert.ok(canProvisionOwner(user, ctx));
+  assert.ok(!canProvisionOwner(user, null));
+  for (const path of ["/admin/create-user", "/sign-up/email"])
+    assert.ok(!canProvisionOwner(user, { ...ctx, path }));
+  assert.ok(!canProvisionOwner(user, { ...ctx, params: { id: "other" } }));
+  assert.ok(!canProvisionOwner({ ...user, emailVerified: false }, ctx));
+  assert.ok(!canProvisionOwner({ ...user, email: "other@example.test" }, ctx));
 });

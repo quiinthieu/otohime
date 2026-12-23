@@ -1,5 +1,11 @@
 import { eq } from "drizzle-orm";
-import { isOwnerSession, matchesOwner, ownerEmail, verifiedGoogleOwner } from "./owner";
+import {
+  canProvisionOwner,
+  isOwnerSession,
+  matchesOwner,
+  ownerEmail,
+  verifiedGoogleOwner,
+} from "./owner";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import {
@@ -119,7 +125,7 @@ export const auth = betterAuth({
         if (!current || current.banned || !matchesOwner(current.email)) return rejected;
         if (source.action === "link-account" || !isOwnerSession({ user: current })) {
           await tx.delete(schema.session).where(eq(schema.session.userId, id));
-          await tx.update(schema.user).set({role: "owner", emailVerified: true}).where(match);
+          await tx.update(schema.user).set({ role: "owner", emailVerified: true }).where(match);
         }
       });
     },
@@ -127,9 +133,8 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        async before(user) {
-          if (!matchesOwner(user.email) || user.emailVerified !== true)
-            throw APIError.fromStatus("FORBIDDEN");
+        async before(user, ctx) {
+          if (!canProvisionOwner(user, ctx)) throw APIError.fromStatus("FORBIDDEN");
           return { data: { ...user, email: ownerEmail, role: "owner" } };
         },
       },
