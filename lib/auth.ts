@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { isOwnerSession, matchesOwner, ownerEmail, verifiedGoogleOwner } from "./owner";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import {
@@ -87,23 +89,69 @@ const preview =
     ? `https://${process.env.VERCEL_URL}`
     : undefined;
 
+const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+export const googleConfigured = !!(clientId && clientSecret && ownerEmail);
+
 export const auth = betterAuth({
+  socialProviders: clientId && clientSecret && ownerEmail
+    ? { google: { clientId, clientSecret } }
+    : {},
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      // An old password account can be unverified. Only the fresh, verified
+      // Google identity below may claim it, after revoking its old sessions.
+      requireLocalEmailVerified: false,
+    },
+  },
+  user: {
+    async validateUserInfo({ user, source }) {
+      const rejected = { error: "owner_only" };
+      if (!verifiedGoogleOwner(user, source)) return rejected;
+      if (source.action === "create-user") return;
+      const id = user.id;
+      if (!id) return rejected;
+      return db.transaction(async (tx) => {
+        const match = eq(schema.user.id, id);
+        const [current] = await tx.select().from(schema.user).where(match).for("update");
+        if (!current || current.banned || !matchesOwner(current.email)) return rejected;
+        if (source.action === "link-account" || !isOwnerSession({ user: current })) {
+          await tx.delete(schema.session).where(eq(schema.session.userId, id));
+          await tx.update(schema.user).set({role: "owner", emailVerified: true}).where(match);
+        }
+      });
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        async before(user) {
+          if (!matchesOwner(user.email) || user.emailVerified !== true)
+            throw APIError.fromStatus("FORBIDDEN");
+          return { data: { ...user, email: ownerEmail, role: "owner" } };
+        },
+      },
+    },
+  },
   baseURL: preview ?? process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
   }),
   emailAndPassword: {
-    enabled: true,
+    enabled: false,
+    disableSignUp: true,
     revokeSessionsOnPasswordReset: true,
-    // ponytail: the send is awaited, so response time hints whether an
-    // account exists; open sign-up already tells anyone that.
-    sendResetPassword: ({ user, url }) =>
-      sendEmail(
+    sendResetPassword: async ({ user, url }) => {
+      if (!matchesOwner(user.email)) return;
+      await sendEmail(
         user.email,
         "Reset your Otohime password",
         `Someone asked to reset the password for ${user.email}.\n\nChoose a new one here (the link works for an hour):\n${url}\n\nIf it wasn't you, ignore this email; nothing changes.`,
-      ),
+      );
+    },
   },
   trustedOrigins: [
     process.env.BETTER_AUTH_URL ?? "http://localhost:4000",

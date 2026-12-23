@@ -5,3 +5,6 @@ import { ac, roles } from "./permissions";
 export const authClient = createAuthClient({
   plugins: [adminClient({ ac, roles })],
 });
+
+export const continueWithGoogle = (callbackURL: string) =>
+  authClient.signIn.social({ provider: "google", callbackURL });

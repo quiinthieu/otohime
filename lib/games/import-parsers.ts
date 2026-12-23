@@ -239,6 +239,3 @@ export function apply(
   }
   return Object.fromEntries(Object.entries(p).filter(([, v]) => v));
 }
-export function denied(session: { user: { role?: string | null } } | null) {
-  return !session ? 401 : session.user.role !== "owner" ? 403 : 0;
-}

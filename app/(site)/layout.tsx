@@ -2,6 +2,7 @@ import "../atelier.css";
 import "../archive.css";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
+import { isOwnerSession } from "@/lib/owner";
 import { getSession } from "@/lib/dal";
 import { SiteContent, SiteHeader } from "@/components/site-header";
 import { site } from "@/content/site";
@@ -42,7 +43,7 @@ const pages = [
 
 async function Header() {
   await connection();
-  return <SiteHeader signedIn={!!(await getSession())} pages={pages} />;
+  return <SiteHeader owner={isOwnerSession(await getSession())} pages={pages} />;
 }
 
 export const metadata = {

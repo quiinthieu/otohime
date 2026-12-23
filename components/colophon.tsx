@@ -23,6 +23,7 @@ export function Colophon({ home = false }: { home?: boolean }) {
             {home && " " + handle} ↗
           </a>
         ))}
+        <a href="/sign-in">Owner sign-in</a>
       </div>
     </footer>
   );

@@ -99,7 +99,7 @@ async function checkHome(page: Page, width: number) {
     await home
       .locator("footer a")
       .evaluateAll((links) => links.map((l) => l.getAttribute("href"))),
-    site.lines.map((l) => l.href),
+    [...site.lines.map((l) => l.href), "/sign-in"],
   );
   await page.keyboard.press("Meta+k");
   await page.getByLabel("Search the site").fill("Gwent");
@@ -275,7 +275,7 @@ test("home reveals once along the thread in both themes and motion modes", async
           ),
           5,
         );
-        assert.equal(await page.locator(".colophon a:visible").count(), 4);
+        assert.equal(await page.locator(".colophon a:visible").count(), 5);
       }
       await checkThreadVisible(page);
       await page.evaluate(() =>
@@ -459,13 +459,21 @@ test("observatory destinations, search, pipeline and reading", async (t) => {
         }
         if (path === "/projects")
           assert.equal(await page.locator("main .catalog a").count(), 13);
+        assert.equal(
+          await page
+            .locator('.topbar a[href^="/sign-in"], .topbar a[href="/account"]')
+            .count(),
+          0,
+        );
         if (path === "/games")
-          assert.equal(
-            await page
-              .getByRole("link", { name: "Sign In" })
-              .getAttribute("href"),
-            "/sign-in?next=%2Fgames",
+          await page.locator('footer a[href="/sign-in"]').waitFor();
+        if (path === "/sign-in") {
+          assert.equal(await page.locator("[name=password]").count(), 0);
+          assert.match(
+            await page.locator("main").innerText(),
+            /Continue with Google|Google sign-in is awaiting OAuth setup/,
           );
+        }
       }
     }
     for (const note of site.notes) {
@@ -503,7 +511,7 @@ test("observatory destinations, search, pipeline and reading", async (t) => {
     await page.keyboard.press("Escape");
     await page.goto("/account");
     await page.waitForURL(baseURL + "/sign-in?next=%2Faccount");
-    await page.locator("[name=password]").waitFor();
+    await page.locator("[data-google-sign-in]").waitFor();
     await page.close();
   }
   assert.deepEqual(errors, []);

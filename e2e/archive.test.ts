@@ -1,3 +1,5 @@
+import { makeSignature } from "better-auth/crypto";
+import { ownerEmail } from "../lib/owner.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -42,7 +44,11 @@ async function holdResponse(page: Page, path: string) {
 const focusWindow = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-async function writes(page: Page, status: number) {
+async function writes(
+  page: Page,
+  status: number,
+  origin: string | null = baseURL,
+) {
   for (const [method, path] of [
     ["PATCH", "botw/progress"],
     ["POST", "import"],
@@ -51,7 +57,7 @@ async function writes(page: Page, status: number) {
     const r = await page.request.fetch("/api/games/" + path, {
       method,
       data: {},
-      headers: { Origin: baseURL },
+      headers: origin === null ? {} : { Origin: origin },
     });
     assert.equal(r.status(), status, path);
   }
@@ -59,15 +65,18 @@ async function writes(page: Page, status: number) {
 
 test("public archive, owner saves and Canvas migration", async (t) => {
   const db = new Pool({ connectionString: dbURL });
-  const email = randomUUID() + "@example.test",
-    password = randomUUID();
+  assert.ok(
+    !process.env.VERCEL && !process.env.VERCEL_ENV,
+    "Local test database only",
+  );
+  const id = randomUUID();
+  const email = randomUUID() + "@example.test";
   t.after(async () => {
     try {
-      await db.query(
-        'delete from game_progress where updated_by_user_id in (select id from "user" where email=$1)',
-        [email],
-      );
-      await db.query('delete from "user" where email=$1', [email]);
+      await db.query("delete from game_progress where updated_by_user_id=$1", [
+        id,
+      ]);
+      await db.query('delete from "user" where id=$1', [id]);
     } finally {
       await db.end();
     }
@@ -225,31 +234,45 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(await page.getByLabel("Theme").inputValue(), "System");
   await page.getByLabel("Theme").selectOption("Dark");
   await page.locator("html.dark").waitFor();
-  const created = await page.request.post("/api/auth/sign-up/email", {
-    headers: { Origin: baseURL },
-    data: { email, password, name: "Archive test" },
-  });
-  assert.equal(created.status(), 200);
-  await writes(page, 403);
-  await page.context().clearCookies();
-  await db.query("update \"user\" set role='owner' where email=$1", [email]);
-  await studio(page, paths[1]);
-  await page.getByRole("link", { name: "Sign In" }).click();
-  await page.waitForURL("**/sign-in?next=%2Fgames%2Fbotw");
-  const padding = await page
-    .locator("[name=password]")
-    .evaluate((input) => parseFloat(getComputedStyle(input).paddingRight));
-  assert.ok(
-    padding >=
-      (await page
-        .locator(".reveal")
-        .evaluate((button) => button.clientWidth + 10)),
+  for (const address of [email, ownerEmail]) {
+    const created = await page.request.post("/api/auth/sign-up/email", {
+      headers: { Origin: baseURL },
+      data: { email: address, password: randomUUID(), name: "Archive test" },
+    });
+    assert.ok(
+      [400, 403, 404].includes(created.status()),
+      String(created.status()),
+    );
+  }
+
+  // Real Better Auth sessions, seeded only in the loopback test database.
+  // No test route, provider or credential in the deployed application.
+  await db.query(
+    `insert into "user" (id,name,email,role,email_verified) values ($1,'Archive test',$2,'owner',true)`,
+    [id, email],
   );
-  if (process.env.SCREENSHOTS)
-    await page.screenshot({ path: process.env.SCREENSHOTS + "/sign-in.png" });
-  await page.locator("[name=email]").fill(email);
-  await page.locator("[name=password]").fill(password);
-  await page.getByRole("button", { name: /Log in/ }).click();
+  const token = randomUUID();
+  await db.query(
+    `insert into "session" (id,token,user_id,expires_at,updated_at) values ($1,$2,$3,now()+interval '1 hour',now())`,
+    [randomUUID(), token, id],
+  );
+  const signature = await makeSignature(token, process.env.BETTER_AUTH_SECRET!);
+  await page
+    .context()
+    .addCookies([
+      {
+        url: baseURL,
+        name: "better-auth.session_token",
+        value: encodeURIComponent(token + "." + signature),
+        httpOnly: true,
+      },
+    ]);
+  await writes(page, 403);
+  await db.query('update "user" set email=$1 where id=$2', [ownerEmail, id]);
+  await writes(page, 403, null);
+  await writes(page, 403, "https://other.example");
+  await studio(page, paths[1]);
+  await page.locator('.topbar a[href="/account"]').waitFor();
   await page.getByText("Owner · Synced").waitFor();
   assert.equal(new URL(page.url()).pathname, paths[1]);
   const clickSave = async (
@@ -346,6 +369,38 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const snapshot = page.waitForRequest("**/api/games/witcher-3/progress");
   await clickSave("Save snapshot");
   assert.deepEqual((await snapshot).postDataJSON(), { Region: "Novigrad" });
+  await page.getByLabel("Notes", { exact: true }).fill("private journal 515");
+  await page
+    .getByLabel("Next steps", { exact: true })
+    .fill("private plans 515");
+  await clickSave("Save snapshot");
+  const saved = await (await page.request.get("/api/games/progress")).json();
+  assert.equal(saved["witcher-3"].Notes, "private journal 515");
+  assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
+  const guest = await browser.newPage({ baseURL });
+  observe(guest);
+  const publicData = await (
+    await guest.request.get("/api/games/progress")
+  ).json();
+  assert.equal(publicData["witcher-3"].Region, "Novigrad");
+  assert.ok(
+    !("Notes" in publicData["witcher-3"]) &&
+      !("Next steps" in publicData["witcher-3"]),
+  );
+  for (const path of paths) {
+    for (const rsc of ["0", "1"]) {
+      const response = await guest.request.get(path + "?tab=loot", {
+        headers: { RSC: rsc },
+      });
+      assert.equal(response.status(), 200);
+      assert.doesNotMatch(await response.text(), /private (journal|plans) 515/);
+    }
+  }
+  await studio(guest, paths[3]);
+  await guest.keyboard.press("Control+k");
+  await guest.getByLabel("Search the site").fill("private journal 515");
+  await guest.getByText("0 results").waitFor();
+  await guest.close();
   await studio(page, paths[3] + "?tab=skills");
   await clickSave("Place of Power 1", "checkbox");
   const codes = [
@@ -437,7 +492,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     });
   await page.getByRole("button", { name: "Sign Out", exact: true }).click();
   await page.waitForURL(baseURL + "/");
-  await page.getByRole("link", { name: "Sign In" }).waitFor();
+  await page.locator('footer a[href="/sign-in"]').waitFor();
   await writes(page, 401);
   assert.deepEqual(errors, []);
 });

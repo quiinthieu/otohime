@@ -65,10 +65,10 @@ export function SiteContent({ children }: { children: ReactNode }) {
 }
 
 export function SiteHeader({
-  signedIn,
+  owner,
   pages,
 }: {
-  signedIn: boolean;
+  owner: boolean;
   pages: SearchPage[];
 }) {
   const path = usePathname();
@@ -115,24 +115,13 @@ export function SiteHeader({
             <span className="kbd">⌘K</span>
           </button>
           <Theme />
-          {signedIn ? (
+          {owner && (
             <>
               <Link className="btn-sm" href="/account">
                 Account
               </Link>
               <SignOut />
             </>
-          ) : (
-            <Link
-              className="btn-sm"
-              href={
-                path === "/sign-in" || path === "/"
-                  ? "/sign-in"
-                  : "/sign-in?next=" + encodeURIComponent(path)
-              }
-            >
-              Sign In
-            </Link>
           )}
         </div>
       </div>

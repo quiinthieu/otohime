@@ -1,6 +1,7 @@
+import { forbidden } from "next/navigation";
+import { isOwnerSession } from "@/lib/owner";
 
 import {
-  PasswordForm,
   ProfileForm,
   RevokeOthersButton,
   RevokeSessionButton,
@@ -18,7 +19,9 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountPage() {
-  const { user, session } = await requireUser("/account");
+  const current = await requireUser("/account");
+  if (!isOwnerSession(current)) forbidden();
+  const { user, session } = current;
   // Better Auth only lists sessions for a session younger than a day.
   const sessions = await auth.api.listSessions({ headers: await headers() }).catch(() => null);
 
@@ -33,8 +36,8 @@ export default async function AccountPage() {
           <ProfileForm name={user.name} />
         </section>
         <section className="card grid gap-4 p-5">
-          <h2 className="caption">Password</h2>
-          <PasswordForm />
+          <h2 className="caption">Sign-in</h2>
+          <p>Google · Verified owner</p>
         </section>
         <section className="card grid gap-4 p-5">
           <h2 className="caption">Sessions</h2>

@@ -4,7 +4,6 @@ import { gameProgress } from "@/db/schema";
 import { getSession } from "@/lib/dal";
 import {
   apply,
-  denied,
   ensure,
   object,
   parseImport,
@@ -12,18 +11,24 @@ import {
   LIMIT,
   type ImportPlan,
 } from "./import-parsers";
-import { empty, gameFor } from "./registry";
+import { denied, isOwnerSession } from "@/lib/owner";
+import { archiveFromRows, sameOrigin } from "./archive";
+import { gameFor } from "./registry";
 
-export async function readArchive() {
-  const archive = empty();
+async function readArchive(access: "owner" | "public") {
+  const { gameSlug, progress, updatedAt } = gameProgress;
   const rows = await db
-    .select({ gameSlug: gameProgress.gameSlug, progress: gameProgress.progress })
+    .select({ gameSlug, progress, updatedAt })
     .from(gameProgress);
-  for (const row of rows) {
-    if (gameFor(row.gameSlug))
-      archive[row.gameSlug] = validate(row.gameSlug, row.progress);
-  }
-  return archive;
+  return archiveFromRows(rows, access);
+}
+
+export const readPublicArchive = () => readArchive("public");
+
+export async function readOwnerArchive() {
+  if (!isOwnerSession(await getSession()))
+    throw new Error("Owner session required");
+  return readArchive("owner");
 }
 
 async function body(request: Request) {
@@ -48,9 +53,7 @@ export async function write(request: Request, slug?: string, reset = false) {
   const session = await getSession();
   const status = denied(session);
   if (status || !session) return new Response(null, { status });
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
-    return new Response(null, { status: 403 });
+  if (!sameOrigin(request)) return new Response(null, { status: 403 });
   let plan: ImportPlan;
   let mode: "patch" | "replace" | "merge";
   try {
@@ -105,5 +108,5 @@ export async function write(request: Request, slug?: string, reset = false) {
         .where(match);
     }
   });
-  return Response.json(await readArchive());
+  return Response.json((await readOwnerArchive()).archive);
 }
