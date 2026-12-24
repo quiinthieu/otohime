@@ -1,9 +1,10 @@
+import { totk } from "./data/totk.ts";
 import { botw } from "./data/botw.ts";
 import { oot } from "./data/oot.ts";
 import { witcher } from "./data/witcher.ts";
-import { keys, type Game, type Archive, type Entry } from "./model.ts";
+import { bound, keys, type Game, type Archive, type Entry } from "./model.ts";
 
-export const games: Game[] = [botw, oot, witcher].map((game) => ({
+export const games: Game[] = [botw, oot, witcher, totk].map((game) => ({
   ...game,
   fields: { ...game.fields, rating: "rating", review: "review" },
 }));
@@ -23,7 +24,7 @@ export const rules = new Map(
       ...Object.entries(g.fields ?? {}),
       ...g.tabs.flatMap((t) =>
         tracked(t).flatMap((i) =>
-          keys(i).map((k) => [k, i.tiers ? 4 : 1] as const),
+          keys(i).map((k) => [k, bound(i, k)] as const),
         ),
       ),
     ]),

@@ -1,3 +1,12 @@
+import {
+  armor,
+  counters,
+  medals as monsters,
+  tears,
+  towers,
+  story,
+  depths,
+} from "./data/totk.ts";
 import { isRating } from "./rating.ts";
 import { games, tracked } from "./registry.ts";
 import { stats, type Archive, type Progress, type Entry } from "./model.ts";
@@ -80,8 +89,25 @@ export function oilTier(p: Progress, id: string) {
   return "Uncrafted";
 }
 
+export function skyArmory(p: Progress) {
+  return armor.map(({ group, filter, pieces }) => {
+    const maxed = pieces.every((i) => i.upgrade && p[i.upgrade] === 4);
+    return {
+      name: group,
+      category: filter.toLowerCase(),
+      pieces: pieces.map(({ id, name, upgrade }) => ({
+        id,
+        name,
+        acquired: !!p[id],
+        maxed,
+        rank: upgrade ? Number(p[upgrade] || 0) : null,
+      })),
+    };
+  });
+}
+
 export function summarize(archive: Archive) {
-  const { botw: b, oot: o, "witcher-3": w } = archive;
+  const { botw: b, oot: o, "witcher-3": w, totk: t } = archive;
   const totals = games.map((g) =>
     stats(g.tabs.flatMap(tracked), archive[g.slug]),
   );
@@ -100,18 +126,21 @@ export function summarize(archive: Archive) {
   const skulls = Number(o.skulltulas || 0);
   const copies = CARDS.filter((c) => w[c.id]).length;
   const superior = OILS.filter((o) => w[o.id + ":superior"]).length;
-  const earned = [
-    [...medals, ...arms.filter(([id]) => b[id])]
+  const sky = skyArmory(t);
+  const skyPieces = sky.flatMap((g) => g.pieces).filter((i) => i.rank !== null);
+  const skyStars = skyPieces.reduce((n, piece) => n + (piece.rank ?? 0), 0);
+  const earned: Record<string, string[]> = {
+    botw: [...medals, ...arms.filter(([id]) => b[id])]
       .map(([, name]) => name)
       .concat(maxed.map((g) => g.name + " ★★★★")),
-    rewards
+    oot: rewards
       .filter((r) => skulls >= r.threshold)
       .map((r) => r.name)
       .concat(
         songs === 5 ? ["All five songs"] : [],
         beans === 8 ? ["Eight beans planted"] : [],
       ),
-    [
+    "witcher-3": [
       ...decks(w)
         .filter((d) => d.copies === d.total)
         .map((d) => d.name),
@@ -119,22 +148,35 @@ export function summarize(archive: Archive) {
         (o) => "Superior " + o.name,
       ),
     ],
-  ];
+    totk: [
+      ...(towers.every((i) => t[i.id])
+        ? [`Skyview Towers · ${towers.length}/${towers.length}`]
+        : []),
+      ...counters
+        .filter((i) => t[i.id] === i.limit)
+        .map((i) => "All " + i.limit + " " + i.name),
+      ...(tears.every((i) => t[i.id]) ? ["Dragon’s Tears"] : []),
+      ...monsters.filter((i) => t[i.id]).map((i) => i.name + " Medal"),
+      ...sky
+        .filter((g) => g.pieces.every((i) => i.maxed))
+        .map((g) => g.name + " ★★★★"),
+    ],
+  };
   const count = (items: Entry[], p: Progress) => stats(items, p).completed;
-  const disciplines = [
-    {
+  const disciplines: Record<string, Record<string, string>> = {
+    botw: {
       Gear: count(botw.tabs[0].items, b) + "/135",
       "★ Upgrades": stars + "/280 ★",
       Cookbook: count(recipes, b) + "/53",
       Medals: medals.length + "/5",
     },
-    {
-      Checklist: totals[1].completed + "/65",
+    oot: {
+      Checklist: count(children, o) + "/" + children.length,
       Skulltulas: skulls + "/100",
       Songs: songs + "/5",
       "Beans planted": beans + "/8",
     },
-    {
+    "witcher-3": {
       Quests: count(quests, w) + "/101",
       Gwent: copies + "/255",
       "Blade Oils": count(witcher.tabs[2].items, w) + "/36",
@@ -144,27 +186,36 @@ export function summarize(archive: Archive) {
           w,
         ) + "/51",
     },
-  ];
+    totk: {
+      Journey:
+        count([...story, ...depths], t) + "/" + (story.length + depths.length),
+      Towers: count(towers, t) + "/" + towers.length,
+      Tears: count(tears, t) + "/" + tears.length,
+      Medals: count(monsters, t) + "/" + monsters.length,
+    },
+  };
   const amount = (n: number, label: string) =>
     n + " " + label + (n === 1 ? "" : "s");
-  const descriptions = [
-    maxed.length
+  const descriptions: Record<string, string> = {
+    botw: maxed.length
       ? amount(maxed.length, "armor group") + " at four stars."
       : stars
         ? amount(stars, "star") + " from the Great Fairies."
         : "An armory, a cookbook and the relics of Hyrule.",
-    songs || beans
-      ? amount(songs, "song") +
-        " learned and " +
-        amount(beans, "bean") +
-        " planted."
-      : "Childhood journeys before the Temple of Time.",
-    w.Region
+    oot:
+      songs || beans
+        ? amount(songs, "song") +
+          " learned and " +
+          amount(beans, "bean") +
+          " planted."
+        : "Childhood journeys before the Temple of Time.",
+    "witcher-3": w.Region
       ? "Geralt’s trail leads to " + w.Region + "."
       : superior
         ? amount(superior, "superior oil") + " crafted."
         : "From White Orchard to Toussaint, one contract at a time.",
-  ];
+    totk: "From the sky islands to the roots beneath Hyrule.",
+  };
   const worlds = games.map((game, i) => ({
     game,
     ...totals[i],
@@ -172,9 +223,9 @@ export function summarize(archive: Archive) {
       ? Number(archive[game.slug].rating)
       : undefined,
     review: String(archive[game.slug].review || ""),
-    earned: earned[i],
-    disciplines: disciplines[i],
-    description: descriptions[i],
+    earned: earned[game.slug],
+    disciplines: disciplines[game.slug],
+    description: descriptions[game.slug],
   }));
   // Give each world a place on the shelf before showing its next trophy.
   const highlights = worlds
@@ -188,7 +239,8 @@ export function summarize(archive: Archive) {
     total,
     completed,
     percent: Math.round((completed * 100) / total),
-    stars,
+    stars: stars + skyStars,
+    starLimit: (upgrades.size + skyPieces.length) * 4,
     skulls,
     copies,
     maxed: maxed.length,

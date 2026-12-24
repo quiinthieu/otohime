@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { armory, decks, oilTier, summarize } from "./cabinet.ts";
-import { empty, games, tracked } from "./registry.ts";
+import { empty, games, tracked, rules } from "./registry.ts";
 import { keys } from "./model.ts";
 import { apply, completeChild, fairies, validate } from "./import-parsers.ts";
 
@@ -16,11 +16,11 @@ test("an empty cabinet counts tracked entries only, with no unearned trophies", 
       summary.stars,
       summary.skulls,
     ],
-    [688, 0, 0, 0, 0, 0],
+    [777, 0, 0, 0, 0, 0],
   );
   assert.deepEqual(
     summary.worlds.map((w) => w.total),
-    [258, 65, 365],
+    [258, 65, 365, 89],
   );
   assert.ok(summary.worlds.every((w) => w.percent === 0 && !w.earned.length));
   assert.deepEqual(summary.featured, []);
@@ -36,6 +36,7 @@ test("an empty cabinet counts tracked entries only, with no unearned trophies", 
 
 test("the shelf distinguishes partial stars, bean pairs and individual Gwent copies", () => {
   const archive = {
+    totk: {},
     botw: { "star:hylian-hood": 3, "hylian-hood": 1, "master-sword": 1 },
     oot: { skulltulas: 20, s7_bean_zr: 1 },
     "witcher-3": {
@@ -50,11 +51,11 @@ test("the shelf distinguishes partial stars, bean pairs and individual Gwent cop
   const summary = summarize(archive);
   assert.deepEqual(
     summary.worlds.map((w) => w.completed),
-    [2, 0, 2],
+    [2, 0, 2, 0],
   );
   assert.deepEqual(
     summary.worlds.map((w) => w.earned),
-    [["Master Sword"], ["Adult's Wallet", "Echo Gem"], []],
+    [["Master Sword"], ["Adult's Wallet", "Echo Gem"], [], []],
   );
   assert.equal(summary.earnedCount, 3);
   assert.deepEqual(
@@ -77,7 +78,8 @@ test("every catalog milestone has a path to completion", () => {
   const archive = empty();
   for (const g of games) {
     for (const item of g.tabs.flatMap(tracked))
-      for (const key of keys(item)) archive[g.slug][key] = item.tiers ? 4 : 1;
+      for (const key of keys(item))
+        archive[g.slug][key] = Number(rules.get(g.slug)!.get(key));
   }
   archive.oot.skulltulas = 100;
   const full = summarize(archive);
@@ -90,7 +92,7 @@ test("every catalog milestone has a path to completion", () => {
       full.copies,
       full.superior,
     ],
-    [688, 100, 24, 280, 255, 12],
+    [777, 100, 24, 380, 255, 12],
   );
   assert.equal(
     armory(archive.botw)
@@ -98,13 +100,17 @@ test("every catalog milestone has a path to completion", () => {
       .filter((i) => i.maxed).length,
     70,
   );
-  assert.equal(full.earnedCount, 61);
+  assert.equal(full.earnedCount, 89);
   assert.deepEqual(
     full.featured.map(({ game }) => game.slug),
-    ["botw", "oot", "witcher-3", "botw", "oot", "witcher-3"],
+    ["botw", "oot", "witcher-3", "totk", "botw", "oot"],
   );
   assert.ok(full.worlds.every((w) => w.percent === 100));
   assert.equal(full.worlds[2].disciplines["Missables Cleared"], "51/51");
+  const kingdom = full.worlds[3].earned;
+  assert.ok(kingdom.includes("Skyview Towers · 15/15"));
+  assert.ok(kingdom.includes("Dragon’s Tears"));
+  assert.equal(kingdom.filter(name => name.endsWith(" Medal")).length, 6);
   assert.equal(full.worlds[2].earned.length, 18);
   assert.equal(full.worlds[1].earned.length, 8);
   assert.ok(
@@ -114,14 +120,40 @@ test("every catalog milestone has a path to completion", () => {
   );
 });
 
-test("rating and review are independent of all 688 milestones", () => {
+test("rating and review are independent of all milestones", () => {
   const archive = empty();
   for (const { slug } of games)
     archive[slug] = { rating: 10, review: "Loved it" };
   const summary = summarize(archive);
-  assert.equal(summary.total, 688);
+  assert.equal(summary.total, 777);
   assert.equal(summary.completed, 0);
   assert.ok(summary.worlds.every((w) => !w.percent && !w.earned.length));
+});
+
+test("TotK counts completed targets once and only awards finished groups", () => {
+  const p = {
+    shrines: 151,
+    lightroots: 120,
+    "medal:flux": 1,
+    "glide-mask": 1,
+    "star:glide-mask": 3,
+  };
+  const partial = summarize({ ...empty(), totk: p });
+  const world = partial.worlds[3];
+  assert.deepEqual([world.completed, world.total, world.percent], [2, 89, 2]);
+  assert.equal(partial.stars, 3);
+  assert.equal(partial.starLimit, 380);
+  assert.deepEqual(world.earned, [
+    "All 120 Lightroots",
+    "Flux Construct Medal",
+  ]);
+  const full = summarize({
+    ...empty(),
+    totk: { ...p, shrines: 152, "star:glide-mask": 4 },
+  });
+  assert.equal(full.worlds[3].completed, 4);
+  assert.equal(full.worlds[3].percent, 4);
+  assert.ok(full.worlds[3].earned.includes("All 152 Shrines of Light"));
 });
 
 test("one OoT patch finishes all 73 keys and preserves the playthrough", () => {

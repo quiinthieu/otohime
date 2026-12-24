@@ -32,7 +32,7 @@ test("the seasonal focus and room descriptions stay general", () => {
   ]) {
     assert.doesNotMatch(
       text,
-      /Breath of the Wild|Ocarina of Time|Witcher|Gwent|Zelda|\bBOTW\b|\bOOT\b|Hades II|Factorio|\d+\s*\/\s*\d+|\d+\s*%|\d+ of \d+|\d+ (?:complete|checked|items)/i,
+      /Tears of the Kingdom|\bTOTK\b|Breath of the Wild|Ocarina of Time|Witcher|Gwent|Zelda|\bBOTW\b|\bOOT\b|Hades II|Factorio|\d+\s*\/\s*\d+|\d+\s*%|\d+ (?:worlds|milestones)|\d+ of \d+|\d+ (?:complete|checked|items)/i,
     );
   }
 });

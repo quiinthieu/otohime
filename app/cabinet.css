@@ -11,6 +11,62 @@
 .cabinet[data-world="oot"] {
   --accent: var(--lavender);
 }
+.cabinet [data-world="totk"],
+.cabinet[data-world="totk"] {
+  --accent: var(--jade);
+}
+.world-plate[data-world="totk"] {
+  border-top: 2px solid var(--jade);
+  background:
+    linear-gradient(
+      130deg,
+      color-mix(in srgb, var(--jade) 7%, transparent),
+      transparent 65%
+    ),
+    var(--surface);
+}
+.plate-meta .playing {
+  margin-left: 16px;
+}
+.cabinet nav {
+  flex-wrap: wrap;
+}
+.cabinet[data-world="totk"] .gallery-filters button[aria-pressed="true"] {
+  background: var(--jade);
+  border-color: var(--jade);
+}
+@media (min-width: 900px) {
+  .cabinet[data-world="totk"] .armory {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.layers h3 {
+  color: var(--jade);
+  font: italic 30px var(--serif);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 12px;
+}
+.layers h3 small {
+  font: 12px var(--mono);
+  margin-right: 14px;
+  color: var(--gold);
+}
+.layer-entry {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.layers .layer-entry .mono {
+  color: var(--ink-2);
+}
+.layers .case {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--jade) 6%, transparent),
+      transparent 70%
+    ),
+    var(--surface);
+}
 .cabinet h1 {
   font-size: clamp(34px, 4vw, 50px);
   line-height: 1.08;
@@ -113,6 +169,7 @@
   background: var(--surface);
 }
 .world-plates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 .world-plate {

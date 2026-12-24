@@ -140,7 +140,16 @@ export function fee(p: Progress, id: string) {
     " Rupees"
   );
 }
-export function Snapshot({ p, disabled, owner, save }: Controls) {
+export function Snapshot({
+  p,
+  disabled,
+  owner,
+  save,
+  fields = snapshot,
+}: Controls & {
+  fields?: Record<string, string | number>;
+}) {
+  const privateOnly = Object.values(fields).every((value) => value === "notes");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -164,14 +173,18 @@ export function Snapshot({ p, disabled, owner, save }: Controls) {
   }
   return (
     <details className="panel" open>
-      <summary className="panel-head">Character Snapshot · Notes and next steps are private</summary>
+      <summary className="panel-head">
+        {privateOnly
+          ? "Private Notes & Next Steps"
+          : "Character Snapshot · Notes and next steps are private"}
+      </summary>
       <form
         className="fields inset"
         onSubmit={async (e) => {
           e.preventDefault();
           if (saving || disabled) return;
           const changes: Progress = {};
-          for (const [key, bound] of Object.entries(snapshot)) {
+          for (const [key, bound] of Object.entries(fields)) {
             if (key in draft)
               changes[key] =
                 typeof bound === "number" ? Number(draft[key]) : draft[key];
@@ -181,7 +194,7 @@ export function Snapshot({ p, disabled, owner, save }: Controls) {
           setSaving(false);
         }}
       >
-        {Object.entries(snapshot).map(([key, bound]) => (
+        {Object.entries(fields).map(([key, bound]) => (
           <label key={key}>
             {key}
             {bound === "notes" ? (
@@ -202,7 +215,7 @@ export function Snapshot({ p, disabled, owner, save }: Controls) {
             className="btn-sm btn-accent"
             disabled={disabled || saving || !Object.keys(draft).length}
           >
-            Save snapshot
+            {privateOnly ? "Save notes" : "Save snapshot"}
           </button>
         )}
       </form>

@@ -41,11 +41,11 @@ const server = createServer((req, res) => {
   if (req.url.startsWith("/smoke/")) {
     const path = req.url.slice(6);
     if (path === "/api/health") res.end(JSON.stringify({ok:true,sha}));
-    else if (path === "/api/games/progress") res.end(JSON.stringify({botw:{},oot:{}, "witcher-3":fixture.mode==="private"?{Notes:"hidden"}:{}}));
+    else if (path === "/api/games/progress") res.end(JSON.stringify({botw:{},oot:{}, totk:fixture.mode==="journal"?{"Next steps":"hidden"}:{}, "witcher-3":fixture.mode==="private"?{Notes:"hidden"}:{}}));
     else if (path === "/") res.end("Otohime Observatory");
     else if (path === "/sign-in" || path === "/account") res.end('<div data-google-sign-in="pending">Google sign-in is awaiting OAuth setup</div>');
     else if (path.startsWith("/games")) res.end(fixture.mode==="legacy"?"Public Read-Only":({
-      "/games":"Earned Highlights", "/games/botw":"Hyrule Cookbook", "/games/oot":"Gold Skulltula Reward Ladder", "/games/witcher-3":"Gwent Cabinet"
+      "/games":"Earned Highlights", "/games/botw":"Hyrule Cookbook", "/games/oot":"Gold Skulltula Reward Ladder", "/games/witcher-3":"Gwent Cabinet", "/games/totk":"Three-Layer Exploration Ledger"
     })[path]);
     else res.end('name="build-sha"');
     return;
@@ -186,6 +186,7 @@ smoke_fixture() {
 }
 check "cabinet and pending Google setup pass public smoke" 'smoke_fixture cabinet'
 check "old tracker fails public smoke" '! smoke_fixture legacy'
+check "TotK journal fails public smoke" '! smoke_fixture journal'
 check "private fields fail public smoke" '! smoke_fixture private'
 if [ "$assertions" -eq 0 ] || [ "$failures" -ne 0 ]; then echo "# $failures assertions failed"; exit 1; fi
 echo "# all $assertions assertions passed"

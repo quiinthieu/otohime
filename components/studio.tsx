@@ -119,7 +119,7 @@ export function OwnerEditor({
     close = () => show("");
   const navigation = (
     <nav aria-label="Games">
-      {[{ slug: "", short: "All Games" }, ...games].map((g) => (
+      {[{ slug: "", short: "All Worlds" }, ...games].map((g) => (
         <Link
           onClick={close}
           className={"nav-item " + ((slug ?? "") === g.slug ? "on" : "")}
@@ -133,7 +133,7 @@ export function OwnerEditor({
   );
   return (
     <>
-      <main className="archive">
+      <main className="archive" data-world={game?.slug}>
         <div className="game-bar">
           {game ? (
             navigation
@@ -152,6 +152,9 @@ export function OwnerEditor({
         {error && <p role="alert">{error}</p>}
         <div className="page-head">
           <div>
+            {game?.playing && (
+              <span className="playing">Currently Playing</span>
+            )}
             <h1 className="page-title">{game?.name ?? "Games Archive"}</h1>
             <p className="page-sub">
               {game?.meta ??
@@ -172,7 +175,7 @@ export function OwnerEditor({
               {game ? "Export JSON" : "Export All JSON"}
             </button>
             <button className="btn-sm" onClick={openImport}>
-              Import Gemini backup
+              Import archive
             </button>
           </div>
         </div>

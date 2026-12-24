@@ -193,11 +193,78 @@ dialog .g-meta {
   grid-template-columns: 1fr auto;
   gap: 12px;
 }
-.game-row:nth-child(2) {
+.game-row[data-world="oot"] {
   --tint: var(--lavender);
 }
-.game-row:last-child {
+.game-row[data-world="witcher-3"] {
   --tint: var(--plum);
+}
+[data-world="totk"] {
+  --jade: #005969;
+  --tint: var(--jade);
+  accent-color: var(--jade);
+}
+.dark [data-world="totk"] {
+  --jade: #78dce2;
+}
+.playing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 11px/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--jade);
+}
+.playing::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+.g-meta .playing {
+  margin-left: 14px;
+}
+.archive[data-world="totk"]
+  :is(.seg-item.on, .fp.on, .mode-bar .mono, .armor-title) {
+  color: var(--jade);
+}
+.archive[data-world="totk"] .seg {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.archive[data-world="totk"] .checklist .entry > .grow {
+  grid-template-columns: 1fr 1fr;
+}
+.archive[data-world="totk"] .entry .grow > p {
+  grid-column: 2;
+}
+.archive[data-world="totk"] .armor-head {
+  flex-wrap: wrap;
+}
+.archive[data-world="totk"] .armor-head > span {
+  flex-basis: 150px;
+}
+.exploration-row {
+  flex-wrap: wrap;
+  padding-inline: 0;
+}
+.exploration-row > div {
+  flex: 1 1 175px;
+}
+.exploration-row strong {
+  font: 20px var(--serif);
+}
+.exploration-row p {
+  color: var(--ink-2);
+  margin-top: 5px;
+}
+.exploration-row .counter {
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+.game-row:last-child {
   border-bottom: 1px solid var(--rule);
 }
 .g-name {

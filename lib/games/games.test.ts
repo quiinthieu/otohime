@@ -21,7 +21,27 @@ import {
   QUADRANTS,
 } from "./data/continent.ts";
 import { cards } from "./data/witcher.ts";
-import { keys } from "./model.ts";
+import { keys, stats } from "./model.ts";
+import { armor, counters, medals, tears, towers, totk } from "./data/totk.ts";
+
+test("TotK tracks sets, full exploration targets and the separate final Tear", () => {
+  assert.equal(totk.meta, "The Legend of Zelda · Switch 2");
+  assert.equal(towers.length, 15);
+  assert.equal(new Set(towers.map((i) => i.name)).size, 15);
+  assert.equal(tears.length, 12);
+  assert.equal(tears[11].name, "Final Tear");
+  assert.deepEqual(
+    medals.map((i) => parseInt(i.detail)),
+    [87, 69, 4, 35, 40, 14],
+  );
+  const gear = armor.flatMap((g) => g.pieces);
+  assert.equal(gear.filter((i) => i.upgrade).length, 25);
+  const targets = [gear[0], counters[0]];
+  assert.deepEqual(
+    stats(targets, { "glide-mask": 1, "star:glide-mask": 3, shrines: 152 }),
+    { completed: 1, total: 2, percent: 50 },
+  );
+});
 
 test("complete Canvas catalogs with distinct progress keys", () => {
   assert.deepEqual(
@@ -30,6 +50,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
       [135, 70, 53, 0],
       [65, 0, 0],
       [101, 180, 36, 38, 21],
+      [50, 11, 28, 0],
     ],
   );
   assert.deepEqual(
@@ -68,6 +89,56 @@ test("complete Canvas catalogs with distinct progress keys", () => {
         .flatMap(keys).length + Object.keys(g.fields ?? {}).length,
     );
 });
+test("TotK bounds and four-world backups include only catalogued fields", () => {
+  const bounds = {
+    shrines: 152,
+    lightroots: 120,
+    wills: 20,
+    energy: 45,
+    caves: 147,
+    wells: 58,
+    signs: 81,
+    koroks: 1000,
+    stones: 12,
+    schematics: 34,
+    compendium: 509,
+    "tower:landing": 1,
+    "tear:12": 1,
+    "glide-mask": 1,
+    "star:glide-mask": 4,
+  };
+  for (const [id, max] of Object.entries(bounds)) {
+    assert.equal(rules.get("totk")?.get(id), max);
+    for (const value of [-1, max + 1, 0.5, Infinity, NaN, String(max)])
+      assert.throws(() => validate("totk", { [id]: value }));
+  }
+  for (const id of ["star:archaic-tunic", "tear:13", "tower:unknown"])
+    assert.throws(() => validate("totk", { [id]: 1 }));
+  const archive = {
+    botw: { "old-shirt": 1 },
+    oot: { skulltulas: 14 },
+    "witcher-3": { Level: 3 },
+    totk: {
+      ...bounds,
+      Notes: "sky",
+      "Next steps": "dive",
+      rating: 8.5,
+      review: "Beautiful",
+    },
+  };
+  assert.deepEqual(parseImport(exportCode(archive)).games, archive);
+  assert.deepEqual(apply("totk", {}, { "star:glide-mask": 3 }, "merge"), {
+    "glide-mask": 1,
+    "star:glide-mask": 3,
+  });
+  assert.deepEqual(
+    apply("totk", archive.totk, { "glide-mask": 0 }, "patch")[
+      "star:glide-mask"
+    ],
+    undefined,
+  );
+});
+
 const code = (v: unknown) => btoa(JSON.stringify(v));
 test("BOTW array, hash, upgrades, recipes and archive round trip", () => {
   assert.equal(parseImport(code(["old-shirt"])).games.botw["old-shirt"], 1);

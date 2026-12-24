@@ -1,10 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import type { armory } from "@/lib/games/cabinet";
+type GalleryCase = {
+  name: string;
+  category: string;
+  bonus?: string;
+  pieces: {
+    id: string;
+    name: string;
+    acquired: boolean;
+    maxed: boolean;
+    rank: number | null;
+  }[];
+};
 
-const filters = ["All", "Maxed ★★★★", "Base", "DLC", "Amiibo"];
-export function Gallery({ cases }: { cases: ReturnType<typeof armory> }) {
+const defaultFilters = ["All", "Maxed ★★★★", "Base", "DLC", "Amiibo"];
+export function Gallery({
+  cases,
+  filters = defaultFilters,
+}: {
+  cases: GalleryCase[];
+  filters?: string[];
+}) {
   const [filter, setFilter] = useState("All");
   // Some gear cases contain several upgrade groups or an extra weapon.
   const visible =

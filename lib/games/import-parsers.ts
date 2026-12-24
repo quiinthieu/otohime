@@ -1,3 +1,4 @@
+import { armor } from "./data/totk.ts";
 import { SECTIONS } from "./data/temple.ts";
 import { isRating, reviewLimit } from "./rating.ts";
 import { gameFor, rules, tracked } from "./registry.ts";
@@ -242,6 +243,15 @@ export function apply(
     if (mode === "merge" && typeof value === "number" && id !== "rating")
       p[id] = Math.max(Number(p[id] || 0), value);
     else if (mode !== "merge" || value) p[id] = value;
+  }
+  if (slug === "totk") {
+    for (const { pieces } of armor) {
+      for (const { id, upgrade } of pieces) {
+        if (!upgrade) continue;
+        if (mode === "patch" && delta[id] === 0) delete p[upgrade];
+        else if (p[upgrade]) p[id] = 1;
+      }
+    }
   }
   if (slug === "witcher-3") {
     for (const { id } of gameFor(slug)!.tabs.find((t) => t.key === "oils")!

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Archive } from "@/lib/games/model";
 import { formatRating } from "@/lib/games/rating";
 import { summarize } from "@/lib/games/cabinet";
+import { SkyDepths } from "./sky-depths";
 import { Hyrule } from "./hyrule";
 import { Temple } from "./temple";
 import { Continent } from "./continent";
@@ -65,13 +66,15 @@ function Folio({
             Long-form worlds I love completing to the last relic, song, and
             card. Each cabinet holds a little of what I’ve found along the way.
           </p>
-          <span className="index">3 Worlds · {total} Milestones</span>
+          <span className="index">
+            {worlds.length} Worlds · {total} Milestones
+          </span>
         </div>
       </header>
       <dl className="folio-strip">
         {[
           [completed, total, "Milestones Completed · " + percent + "%"],
-          [stars, "280 ★", "Great Fairy Armor Stars"],
+          [stars, summary.starLimit + " ★", "Great Fairy Armor Stars"],
           [copies, 255, "Gwent Copies Collected"],
           [skulls, 100, "Gold Skulltulas Found"],
         ].map(([n, max, label]) => (
@@ -109,6 +112,9 @@ function Folio({
                 <div className="plate-meta">
                   <div>
                     <em>0{i + 1}</em>
+                    {game.playing && (
+                      <span className="playing">Currently Playing</span>
+                    )}
                     <div className="index">{game.meta}</div>
                   </div>
                   <Orbit percent={percent} />
@@ -159,7 +165,7 @@ function Folio({
         title="Earned Highlights"
         note={
           earnedCount > featured.length
-            ? `Showing ${featured.length} of ${earnedCount} earned milestones across three worlds`
+            ? `Showing ${featured.length} of ${earnedCount} earned milestones across ${worlds.length} worlds`
             : "Trophy Shelf"
         }
       >
@@ -234,6 +240,7 @@ export function VisitorShowcase({
           <div className="index">
             Exhibition 0{index + 1} · {game.meta}
           </div>
+          {game.playing && <span className="playing">Currently Playing</span>}
           <h1>{game.name}</h1>
           <div className="disciplines">
             {Object.entries(disciplines).map(([label, value]) => (
@@ -261,6 +268,7 @@ export function VisitorShowcase({
           <p>{match.detail}</p>
         </aside>
       )}
+      {slug === "totk" && <SkyDepths p={archive.totk} />}
       {slug === "botw" && <Hyrule p={archive.botw} maxed={summary.maxed} />}
       {slug === "oot" && <Temple p={archive.oot} />}
       {slug === "witcher-3" && (
