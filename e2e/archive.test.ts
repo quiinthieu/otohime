@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { chromium, type Page } from "playwright-core";
 import { Pool } from "pg";
+import { games } from "../lib/games/registry.ts";
 import { parseImport } from "../lib/games/import-parsers.ts";
 
 const baseURL = process.env.BASE_URL!;
@@ -16,7 +17,9 @@ for (const url of [baseURL, dbURL])
     ["localhost", "127.0.0.1"].includes(new URL(url).hostname),
     "Use disposable local services only",
   );
-const paths = ["/games", "/games/botw", "/games/oot", "/games/witcher-3"];
+const paths = ["/games", ...games.map((g) => "/games/" + g.slug)];
+const kingdom = "/games/totk";
+const privateValues = /private (journal|plans|sky|dive) 515/;
 const studio = async (page: Page, path: string) => {
   const res = await page.goto(path);
   assert.equal(res?.status(), 200);
@@ -52,6 +55,7 @@ async function writes(
 ) {
   for (const [method, path] of [
     ["PATCH", "botw/progress"],
+    ["PATCH", "totk/progress"],
     ["POST", "import"],
     ["POST", "oot/reset"],
   ]) {
@@ -158,6 +162,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       deviceScaleFactor: 2,
     });
     observe(page);
+    assert.deepEqual(
+      (await (await page.request.get("/api/games/progress")).json()).totk,
+      {},
+    );
     let polls = 0;
     page.on("request", (r) => {
       if (r.url().endsWith("/api/games/progress")) polls++;
@@ -183,7 +191,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         );
         assert.doesNotMatch(
           await page.locator("main").innerText(),
-          /Import Gemini|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
+          /Import archive|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
         );
         assert.equal(
           await page
@@ -193,8 +201,37 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         );
         await checkView(page, "visitor", width, theme, path);
         if (path === paths[0]) {
-          assert.equal(await page.locator(".world-plate").count(), 3);
-          await page.getByText(/3 Worlds · 688 Milestones/i).waitFor();
+          const plates = page.locator(".world-plate");
+          assert.equal(await plates.count(), games.length);
+          await page.getByText(/4 Worlds · 777 Milestones/i).waitFor();
+          await page.locator('[data-world="totk"] .playing').waitFor();
+          const boxes = await plates.evaluateAll((items) =>
+            items.map((item) => item.getBoundingClientRect().toJSON()),
+          );
+          assert.equal(
+            new Set(boxes.map((b) => b.left)).size,
+            width === 390 ? 1 : 2,
+          );
+          assert.equal(
+            new Set(boxes.map((b) => b.top)).size,
+            width === 390 ? 4 : 2,
+          );
+          assert.ok(Math.abs(boxes[0].width - boxes[3].width) < 1);
+        } else if (path === kingdom) {
+          await page.locator("header .playing").waitFor();
+          assert.equal(await page.locator(".layer-entry").count(), 12);
+          assert.equal(await page.locator(".relic.awaiting").count(), 9);
+          assert.equal(
+            await page.locator('.topbar a[href="/sign-in"]').count(),
+            0,
+          );
+          await page.locator('footer a[href="/sign-in"]').waitFor();
+          assert.doesNotMatch(
+            await page.locator("main").innerText(),
+            /Notes|Next steps|Import|Export/i,
+          );
+          await page.getByRole("button", { name: "Sky", exact: true }).click();
+          assert.equal(await page.locator(".armory section").count(), 3);
         } else if (path === paths[1]) {
           assert.equal(await page.locator(".relic").count(), 11);
           for (const name of ["Base", "DLC", "Amiibo", "Maxed ★★★★", "All"]) {
@@ -443,9 +480,57 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     .getByLabel("Next steps", { exact: true })
     .fill("private plans 515");
   await clickSave("Save snapshot");
+  await studio(page, kingdom);
+  for (const data of [
+    { shrines: 153 },
+    { "tear:13": 1 },
+    { "star:glide-mask": 5 },
+    { rating: 9.1 },
+    { review: "x".repeat(281) },
+  ]) {
+    const invalid = await page.request.patch("/api/games/totk/progress", {
+      headers: { Origin: baseURL },
+      data,
+    });
+    assert.equal(invalid.status(), 400);
+  }
+  await clickSave("Great Sky Island", "checkbox");
+  await page.getByLabel("Hide Completed").check();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "Great Sky Island" }).count(),
+    0,
+  );
+  await page.getByLabel("Search tracker").fill("Lookout Landing Skyview Tower");
+  await clickSave("Lookout Landing Skyview Tower", "checkbox");
+  await page.getByRole("link", { name: /Exploration Counters/ }).click();
+  for (const [name, input, expected] of [
+    ["Shrines of Light", "999", "152"],
+    ["Shrines of Light", "-1", "0"],
+    ["Shrines of Light", "12", "12"],
+    ["Korok Seeds", "2000", "1000"],
+    ["Korok Seeds", "31", "31"],
+  ]) {
+    const field = page.getByRole("spinbutton", { name });
+    await field.fill(input);
+    const response = page.waitForResponse("**/api/games/totk/progress");
+    await field.press("Enter");
+    assert.equal((await response).status(), 200);
+    await synced.waitFor();
+    assert.equal(await field.inputValue(), expected);
+  }
+  await clickSave("Increase Lightroots");
+  await page.getByRole("link", { name: /Armory & Great Fairy/ }).click();
+  await clickSave("Complete set");
+  await clickSave("Max set");
+  assert.equal(await page.locator(".star-btn.lit").count(), 12);
+  await page.getByRole("link", { name: /Private Notes/ }).click();
+  await page.getByLabel("Notes", { exact: true }).fill("private sky 515");
+  await page.getByLabel("Next steps", { exact: true }).fill("private dive 515");
+  await clickSave("Save notes");
   const verdicts = [
     ["oot", "The forest still feels like home. Every song takes me back."],
     ["witcher-3", "Even the smallest contracts\nhave a story to tell."],
+    ["totk", "I could spend hours gliding between islands."],
   ] as const;
   const readProgress = async () =>
     (await page.request.get("/api/games/progress")).json();
@@ -483,15 +568,27 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await publish();
   }
   await studio(page, paths[0]);
-  assert.equal(await page.locator(".hub-score").count(), 2);
+  assert.equal(await page.locator(".hub-score").count(), verdicts.length);
+  await page.locator('.game-row[data-world="totk"] .playing').waitFor();
   const saved = await readProgress();
   assert.equal(saved["witcher-3"].Notes, "private journal 515");
   assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
+  assert.equal(saved.totk.Notes, "private sky 515");
+  assert.equal(saved.totk["Next steps"], "private dive 515");
+  assert.equal(saved.totk["tower:landing"], 1);
+  assert.equal(saved.totk["great-sky-island"], 1);
+  assert.equal(saved.totk["star:glide-mask"], 4);
+  assert.equal(saved.totk.shrines, 12);
+  assert.equal(saved.totk.koroks, 31);
   const guest = await browser.newPage({ baseURL });
   observe(guest);
   const publicRead = await guest.request.get("/api/games/progress");
   assert.equal(publicRead.headers()["x-archive-access"], "public");
   const publicData = await publicRead.json();
+  const visible = { ...saved.totk };
+  delete visible.Notes;
+  delete visible["Next steps"];
+  assert.deepEqual(publicData.totk, visible);
   assert.equal(publicData["witcher-3"].Region, "Novigrad");
   assert.ok(
     !("Notes" in publicData["witcher-3"]) &&
@@ -502,7 +599,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     assert.equal(publicData[slug].review, review);
   }
   async function checkVerdicts(view: Page) {
-    for (const path of [paths[0], paths[2], paths[3]]) {
+    for (const path of [paths[0], paths[2], paths[3], kingdom]) {
       await studio(view, path);
       assert.equal(await view.locator(".rating-editor").count(), 0);
       assert.equal(await view.getByText("Mark 100% complete").count(), 0);
@@ -520,10 +617,20 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           "pre-line",
         );
       }
-      assert.doesNotMatch(await view.content(), /private (journal|plans) 515/);
+      assert.doesNotMatch(await view.content(), privateValues);
+      if (path === kingdom) {
+        assert.equal(await view.locator("main input,main textarea").count(), 0);
+        await view.getByText("12 / 152", { exact: true }).waitFor();
+        assert.equal(
+          await view.locator('.rank[aria-label="4 of 4 stars"]').count(),
+          3,
+        );
+        const html = await view.request.get(kingdom + "?tab=journal");
+        assert.doesNotMatch(await html.text(), privateValues);
+      }
       const rsc = await view.request.get(path, { headers: { RSC: "1" } });
       assert.ok(rsc.headers()["content-type"].includes("text/x-component"));
-      assert.doesNotMatch(await rsc.text(), /private (journal|plans) 515/);
+      assert.doesNotMatch(await rsc.text(), privateValues);
     }
   }
   await checkVerdicts(guest);
@@ -533,7 +640,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         headers: { RSC: rsc },
       });
       assert.equal(response.status(), 200);
-      assert.doesNotMatch(await response.text(), /private (journal|plans) 515/);
+      assert.doesNotMatch(await response.text(), privateValues);
     }
   }
   for (const [code, expected] of [
@@ -558,6 +665,23 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await guest.getByLabel("Search the site").fill("private journal 515");
   await guest.getByText("0 results").waitFor();
   await guest.close();
+  await studio(page, kingdom + "?tab=journal");
+  await page.getByRole("button", { name: "Preview as Visitor" }).click();
+  await page.locator(".preview-ribbon").waitFor();
+  assert.doesNotMatch(await page.content(), privateValues);
+  const preview = await page.request.get("/api/games/progress");
+  assert.equal(preview.headers()["x-archive-access"], "public");
+  assert.deepEqual((await preview.json()).totk, visible);
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  assert.equal(
+    await page.locator('textarea[name="Notes"]').inputValue(),
+    saved.totk.Notes,
+  );
+  assert.equal(
+    await page.locator('textarea[name="Next steps"]').inputValue(),
+    saved.totk["Next steps"],
+  );
   // Start with both saved fields in the editor's inline server payload.
   await studio(page, paths[3] + "?tab=loot");
   const editor = await page.content();
@@ -585,7 +709,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     "A public refresh must enter preview without blanking the editor",
   );
   assert.equal(projection.headers()["x-archive-access"], "public");
-  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
+  assert.doesNotMatch(await page.content(), privateValues);
   await otherTab.close();
   await page.getByRole("button", { name: "Return to Editor" }).click();
   await synced.waitFor();
@@ -607,7 +731,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
 
   await page.getByRole("button", { name: "Preview as Visitor" }).click();
   await page.locator(".preview-ribbon").waitFor();
-  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
+  assert.doesNotMatch(await page.content(), privateValues);
   await page.locator(".dossier").getByText("Novigrad").waitFor();
   await page.locator(".dossier").getByText("Lv 7", { exact: true }).waitFor();
   assert.equal(await page.locator("main textarea,main input").count(), 0);
@@ -622,10 +746,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   );
   await checkVerdicts(page);
   const previewResponse = await page.request.get(paths[3]);
-  assert.doesNotMatch(
-    await previewResponse.text(),
-    /private (journal|plans) 515/,
-  );
+  assert.doesNotMatch(await previewResponse.text(), privateValues);
   await page.getByRole("link", { name: "All Worlds" }).click();
   await page.locator(".world-plates").waitFor();
   await page.getByRole("button", { name: "Return to Editor" }).click();
@@ -662,7 +783,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await studio(page, paths[0]);
   for (const raw of codes) {
     await page
-      .getByRole("button", { name: "Import Gemini backup", exact: true })
+      .getByRole("button", { name: "Import archive", exact: true })
       .click();
     await page.locator("textarea").fill(raw);
     if (raw === codes[0]) {
@@ -694,6 +815,14 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const data = parseImport(
     await readFile(await (await pending).path(), "utf8"),
   ).games;
+  assert.deepEqual(data.totk, saved.totk);
+  await page.getByRole("button", { name: "Import archive" }).click();
+  await page
+    .getByLabel("Upload JSON")
+    .setInputFiles(await (await pending).path());
+  await page.getByLabel("Import mode").selectOption("replace");
+  await clickSave("Confirm import");
+  assert.deepEqual(await readProgress(), data);
   assert.equal(data.botw["old-shirt"], 1);
   assert.equal(data.botw["star:hylian-hood"], 3);
   assert.equal(data.botw["rec-meat-skewer"], 1);
@@ -827,6 +956,12 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         await inspector.locator(".archive").waitFor();
         if (path !== paths[0] && theme === "Light")
           await checkEditor(inspector, path, width);
+        if (path === kingdom) {
+          for (const tab of ["exploration", "armory", "journal"]) {
+            await studio(inspector, path + "?tab=" + tab);
+            await checkView(inspector, "editor-" + tab, width, theme, path);
+          }
+        }
       }
     }
   }
@@ -868,7 +1003,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await page.locator(".seg-item").nth(1).click();
     await page
       .locator(".seg-item.on")
-      .filter({ hasText: /Upgrades|Fairy|Gwent/ })
+      .filter({ hasText: /Upgrades|Fairy|Gwent|Exploration/ })
       .waitFor();
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),

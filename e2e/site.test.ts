@@ -26,7 +26,7 @@ async function checkGeneralContent(page: Page) {
   );
   assert.doesNotMatch(
     content,
-    /Breath of the Wild|Ocarina of Time|Witcher|Zelda|Gwent|Hades II|Factorio|BOTW|\bOOT\b|Tracked items|Public Read-Only|\d+ of \d+|\d+ (?:completed|checked|items)|\d+\s*\/\s*\d+|\d+\s*%/i,
+    /Tears of the Kingdom|\bTOTK\b|Breath of the Wild|Ocarina of Time|Witcher|Zelda|Gwent|Hades II|Factorio|BOTW|\bOOT\b|Tracked items|Public Read-Only|\d+ (?:worlds|milestones)|\d+ of \d+|\d+ (?:completed|checked|items)|\d+\s*\/\s*\d+|\d+\s*%/i,
   );
   assert.match(content, /Staff Data Platform Architect and Systems Engineer/);
 }

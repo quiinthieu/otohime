@@ -2,7 +2,7 @@
 
 The observatory at `/` links to `/work`, `/projects`, `/notes` and `/games`. Each exhibit has its own root layout. The primary pages share the header and search in `app/(site)`.
 
-The public game progress archive at `/games` has one Better Auth owner. All saved data, including character notes, is public. Keep private information out of the snapshot.
+The public game progress archive at `/games` has one Better Auth owner. Progress, Atelier Scores and Public Verdicts are public. Notes and Next steps in The Witcher 3 and Tears of the Kingdom are owner-only and included in owner backups.
 
 Use Node 22 and PostgreSQL. Run `npm ci`, configure `DATABASE_URL`, `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`, then run `npm run db:migrate` and `npm run dev:next`. The default development port is 4000. New signups have no editing permission. Only the existing owner role can write.
 

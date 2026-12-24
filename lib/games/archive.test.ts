@@ -31,6 +31,7 @@ test("public archive keeps dates and public data without modifying private saves
   const { archive, updatedAt: dates } = archiveFromRows(rows, "public");
   assert.deepEqual(archive, {
     botw: {},
+    totk: {},
     oot: { song: "LA" },
     "witcher-3": { Region: "Velen" },
   });
@@ -44,6 +45,16 @@ test("public archive keeps dates and public data without modifying private saves
     "Next steps": "later",
   });
   assert.deepEqual(archiveFromRows([], "public").updatedAt, {});
+});
+
+test("TotK notes stay in the owner projection only", async () => {
+  const shown = { rating: 9.5, review: "Above the clouds", shrines: 4 };
+  const progress = { ...shown, Notes: "private", "Next steps": "later" };
+  const rows = [{ gameSlug: "totk", updatedAt: new Date(), progress }];
+  const guest = archiveFromRows(rows, "public");
+  assert.deepEqual(guest.archive.totk, shown);
+  assert.deepEqual((await archiveResponse(guest).json()).totk, shown);
+  assert.deepEqual(archiveFromRows(rows, "owner").archive.totk, progress);
 });
 
 test("origin takes priority and only missing Origin permits a same-origin fetch fallback", () => {
