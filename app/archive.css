@@ -430,7 +430,7 @@ dialog .g-meta {
 }
 .rating-editor {
   display: grid;
-  grid-template-columns: 1fr 178px 1.25fr auto;
+  grid-template-columns: 1fr 190px 1.25fr auto;
   align-items: center;
   gap: 18px;
   padding: 16px 20px;
@@ -461,6 +461,10 @@ dialog .g-meta {
 }
 .rating-choice {
   margin-top: 6px;
+}
+.rating-choice button {
+  flex: none;
+  white-space: nowrap;
 }
 .rating-editor textarea {
   display: block;

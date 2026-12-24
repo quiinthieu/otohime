@@ -114,6 +114,16 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       width,
       mode + path,
     );
+    for (const button of await page.locator(".rating-choice button").all()) {
+      assert.ok(
+        await button.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getClientRects().length === 1;
+        }),
+        "Clear rating should fit on one line",
+      );
+    }
     await checkContrast(page);
     if (process.env.SCREENSHOTS)
       await page.screenshot({
