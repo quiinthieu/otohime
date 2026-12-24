@@ -91,8 +91,21 @@ export async function checkContrast(page: Page) {
           });
       }
     }
+    // Native form values are painted outside the DOM text ranges.
     for (const el of document.querySelectorAll(
-      "input,button,.status-chip,.track,.nav-item[aria-current]",
+      ".rating-editor select, .rating-editor textarea, .counter input",
+    )) {
+      const rect = el.getBoundingClientRect();
+      probes.push({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        kind: "normal",
+        color: getComputedStyle(el).color,
+        label: el.id || el.getAttribute("aria-label") || el.tagName,
+      });
+    }
+    for (const el of document.querySelectorAll(
+      "input,button,.rating-editor select,.rating-editor textarea,.status-chip,.track,.nav-item[aria-current]",
     )) {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();

@@ -428,6 +428,61 @@ dialog .g-meta {
 .copy {
   padding: 6px 0;
 }
+.rating-editor {
+  display: grid;
+  grid-template-columns: 1fr 178px 1.25fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  border-left: 3px solid var(--gold);
+}
+.rating-editor h2 {
+  font-size: 22px;
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+.rating-editor p {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.hub-score,
+.rating-editor label {
+  color: var(--gold);
+}
+.rating-editor label {
+  font: 12px var(--mono);
+}
+.rating-choice,
+.verdict-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rating-choice {
+  margin-top: 6px;
+}
+.rating-editor textarea {
+  display: block;
+  margin-top: 4px;
+  resize: vertical;
+  line-height: 1.4;
+}
+@media (max-width: 1050px) {
+  .rating-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rating-editor button[type="submit"] {
+    justify-self: start;
+  }
+}
+@media (max-width: 630px) {
+  .rating-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+}
 .counter {
   align-self: center;
   font-size: 12px;

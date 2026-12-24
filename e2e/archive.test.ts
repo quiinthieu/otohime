@@ -98,7 +98,8 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
+      if (m.type() === "error" || /hydration|did not match/i.test(m.text()))
+        errors.push(m.text());
     });
   }
   async function checkView(
@@ -164,6 +165,12 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         assert.doesNotMatch(
           await page.locator("main").innerText(),
           /Import Gemini|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
+        );
+        assert.equal(
+          await page
+            .locator(".atelier-score,.public-verdict,.plate-verdict")
+            .count(),
+          0,
         );
         await checkView(page, "visitor", width, theme, path);
         if (path === paths[0]) {
@@ -412,7 +419,40 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     .getByLabel("Next steps", { exact: true })
     .fill("private plans 515");
   await clickSave("Save snapshot");
-  const saved = await (await page.request.get("/api/games/progress")).json();
+  const verdicts = [
+    ["oot", "The forest still feels like home. Every song takes me back."],
+    ["witcher-3", "Even the smallest contracts have a story to tell."],
+  ] as const;
+  const readProgress = async () =>
+    (await page.request.get("/api/games/progress")).json();
+  for (const [slug, review] of verdicts) {
+    await studio(page, "/games/" + slug);
+    const score = page.getByLabel("Atelier Score", { exact: true });
+    const verdict = page.getByLabel("Public Verdict", { exact: true });
+    const publish = () => clickSave("Save rating & verdict");
+    assert.equal(await score.locator("option").count(), 20);
+    await score.selectOption("9.5");
+    await verdict.fill("x".repeat(281));
+    await page.getByText("280 / 280", { exact: true }).waitFor();
+    await verdict.fill(review);
+    await publish();
+    await score.selectOption("8");
+    await publish();
+    await studio(page, "/games/" + slug);
+    assert.equal(await score.inputValue(), "8");
+    assert.equal(await verdict.inputValue(), review);
+    await page.getByRole("button", { name: "Clear rating" }).click();
+    await verdict.clear();
+    await publish();
+    const cleared = (await readProgress())[slug];
+    assert.ok(!("rating" in cleared) && !("review" in cleared));
+    await score.selectOption("9.5");
+    await verdict.fill(review);
+    await publish();
+  }
+  await studio(page, paths[0]);
+  assert.equal(await page.locator(".hub-score").count(), 2);
+  const saved = await readProgress();
   assert.equal(saved["witcher-3"].Notes, "private journal 515");
   assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
   const guest = await browser.newPage({ baseURL });
@@ -425,6 +465,33 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     !("Notes" in publicData["witcher-3"]) &&
       !("Next steps" in publicData["witcher-3"]),
   );
+  for (const [slug, review] of verdicts) {
+    assert.equal(publicData[slug].rating, 9.5);
+    assert.equal(publicData[slug].review, review);
+  }
+  async function checkVerdicts(view: Page) {
+    for (const path of [paths[0], paths[2], paths[3]]) {
+      await studio(view, path);
+      assert.equal(await view.locator(".rating-editor").count(), 0);
+      for (const [slug, review] of verdicts) {
+        if (path !== paths[0] && !path.endsWith(slug)) continue;
+        const container = view.locator('[data-world="' + slug + '"]');
+        assert.equal(
+          await container.locator(".atelier-score strong").textContent(),
+          "9.5 / 10",
+        );
+        assert.equal(
+          await container.locator("blockquote").textContent(),
+          review,
+        );
+      }
+      assert.doesNotMatch(await view.content(), /private (journal|plans) 515/);
+      const rsc = await view.request.get(path, { headers: { RSC: "1" } });
+      assert.ok(rsc.headers()["content-type"].includes("text/x-component"));
+      assert.doesNotMatch(await rsc.text(), /private (journal|plans) 515/);
+    }
+  }
+  await checkVerdicts(guest);
   for (const path of paths) {
     for (const rsc of ["0", "1"]) {
       const response = await guest.request.get(path + "?tab=loot", {
@@ -476,6 +543,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await (await page.request.get("/api/games/progress")).json(),
     publicData,
   );
+  await checkVerdicts(page);
   const previewResponse = await page.request.get(paths[3]);
   assert.doesNotMatch(
     await previewResponse.text(),

@@ -153,6 +153,67 @@
   flex: 1;
   line-height: 1.6;
 }
+.atelier-score {
+  flex: none;
+  display: grid;
+  text-align: center;
+  gap: 2px;
+  background: var(--gold-wash);
+  border: 1px solid var(--thread);
+  padding: 8px 12px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.plate-verdict .atelier-score .index,
+.exhibition-marks .atelier-score .index {
+  font-size: 10px;
+  color: inherit;
+}
+.atelier-score strong {
+  font: 600 30px/1 var(--serif);
+}
+.atelier-score small {
+  font-size: 17px;
+  color: var(--muted);
+}
+.plate-verdict,
+.exhibition-marks {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.plate-verdict {
+  margin-top: 16px;
+  gap: 12px;
+}
+.plate-verdict blockquote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font: italic 18px/1.25 var(--serif);
+}
+.public-verdict {
+  padding: 18px 24px;
+  background: linear-gradient(105deg, var(--gold-wash), transparent);
+  border-left: 2px solid var(--gold);
+  margin-top: 20px;
+}
+.public-verdict .index {
+  color: var(--gold);
+}
+.public-verdict blockquote {
+  max-width: 70ch;
+  font: italic 24px/1.35 var(--serif);
+  white-space: pre-line;
+  margin-top: 6px;
+}
+.exhibition-marks {
+  flex: none;
+}
+.exhibition-marks .orbit-dial {
+  width: 84px;
+}
 .relic-tags {
   display: flex;
   gap: 6px;
@@ -511,7 +572,21 @@ body:has(.topbar a[href="/account"]) .colophon a[href="/sign-in"] {
     font-size: 10px;
     letter-spacing: 0.065em;
   }
+  .exhibition-title:has(.atelier-score) {
+    flex-wrap: wrap;
+  }
+  .exhibition-marks:has(.atelier-score) {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .public-verdict {
+    padding: 14px 16px;
+  }
+  .public-verdict blockquote {
+    font-size: 21px;
+  }
   .cabinet .exhibition-title .orbit-dial {
+    width: 58px;
     flex-basis: 58px;
     font-size: 18px;
   }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { games, gameFor } from "@/lib/games/registry";
 import { apply, exportCode } from "@/lib/games/import-parsers";
 import type { Archive, Progress } from "@/lib/games/model";
+import { RatingEditor } from "./games/rating-editor";
 import { Hub } from "./hub";
 import { TrackerView } from "./tracker";
 import { Dialog, Import } from "./dialogs";
@@ -106,6 +107,8 @@ export function OwnerEditor({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const saveProgress = (delta: Progress) =>
+    send(slug + "/progress", delta, slug);
   const openImport = () => show("Import Code"),
     close = () => show("");
   const navigation = (
@@ -158,6 +161,13 @@ export function OwnerEditor({
             </button>
           </div>
         </div>
+        {game && (
+          <RatingEditor
+            key={game.slug}
+            p={archive[game.slug]}
+            save={saveProgress}
+          />
+        )}
         {game ? (
           <TrackerView
             key={[game.slug, tab, find].join("/")}
@@ -167,7 +177,7 @@ export function OwnerEditor({
             p={archive[game.slug]}
             owner
             disabled={false}
-            save={(delta) => send(game.slug + "/progress", delta, game.slug)}
+            save={saveProgress}
           />
         ) : (
           <Hub archive={archive} />
