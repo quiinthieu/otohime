@@ -188,6 +188,7 @@
 }
 .plate-verdict blockquote {
   display: -webkit-box;
+  white-space: pre-line;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;

@@ -36,6 +36,12 @@ export function OwnerEditor({
       try {
         const res = await fetch("/api/games/progress", { cache: "no-store" });
         if (!res.ok) throw Error();
+        if (id !== sequence.current) return;
+        // Another tab may have entered preview or signed out.
+        if (res.headers.get("x-archive-access") !== "owner") {
+          window.location.reload();
+          return;
+        }
         const data = await res.json();
         if (id === sequence.current) {
           confirmed.current = data;

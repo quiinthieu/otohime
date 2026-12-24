@@ -71,7 +71,7 @@ export function RatingEditor({
       <div>
         <div className="verdict-label">
           <label htmlFor="verdict">Public Verdict</label>
-          <span className="mono" id="verdict-count" aria-live="polite">
+          <span className="mono" id="verdict-count">
             {review.length} / {reviewLimit}
           </span>
         </div>

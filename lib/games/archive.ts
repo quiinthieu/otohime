@@ -28,5 +28,17 @@ export function archiveFromRows(
     archive[gameSlug] = data;
     updatedAt[gameSlug] = date.toISOString();
   }
-  return { archive, updatedAt };
+  return { archive, updatedAt, access };
+}
+
+export function archiveResponse({
+  archive,
+  access,
+}: ReturnType<typeof archiveFromRows>) {
+  return Response.json(archive, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "X-Archive-Access": access,
+    },
+  });
 }

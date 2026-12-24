@@ -56,7 +56,10 @@ export function Counter({
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commit}
             onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
               if (event.key === "Escape") setDraft(undefined);
             }}
           />

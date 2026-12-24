@@ -258,10 +258,11 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   }
   assert.deepEqual(errors, []);
 
-  const page = await browser.newPage({
+  const ownerContext = await browser.newContext({
     baseURL,
     viewport: { width: 1280, height: 900 },
   });
+  const page = await ownerContext.newPage();
   observe(page);
   await page.addInitScript(() => {
     for (const method of ["getItem", "setItem"] as const) {
@@ -354,7 +355,11 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const synced = page.getByText("Owner · Synced");
   await page.route(
     "**/api/games/progress",
-    (route) => route.fulfill({ body: "invalid" }),
+    (route) =>
+      route.fulfill({
+        headers: { "X-Archive-Access": "owner" },
+        body: "invalid",
+      }),
     { times: 1 },
   );
   await focusWindow(page);
@@ -440,7 +445,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await clickSave("Save snapshot");
   const verdicts = [
     ["oot", "The forest still feels like home. Every song takes me back."],
-    ["witcher-3", "Even the smallest contracts have a story to tell."],
+    ["witcher-3", "Even the smallest contracts\nhave a story to tell."],
   ] as const;
   const readProgress = async () =>
     (await page.request.get("/api/games/progress")).json();
@@ -448,6 +453,14 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await studio(page, "/games/" + slug);
     const score = page.getByLabel("Atelier Score", { exact: true });
     const verdict = page.getByLabel("Public Verdict", { exact: true });
+    assert.match(
+      (await verdict.getAttribute("aria-describedby")) ?? "",
+      /verdict-count/,
+    );
+    assert.equal(
+      await page.locator("#verdict-count").getAttribute("aria-live"),
+      null,
+    );
     const publish = () => clickSave("Save rating & verdict");
     assert.equal(await score.locator("option").count(), 20);
     await score.selectOption("9.5");
@@ -476,9 +489,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
   const guest = await browser.newPage({ baseURL });
   observe(guest);
-  const publicData = await (
-    await guest.request.get("/api/games/progress")
-  ).json();
+  const publicRead = await guest.request.get("/api/games/progress");
+  assert.equal(publicRead.headers()["x-archive-access"], "public");
+  const publicData = await publicRead.json();
   assert.equal(publicData["witcher-3"].Region, "Novigrad");
   assert.ok(
     !("Notes" in publicData["witcher-3"]) &&
@@ -500,9 +513,11 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           await container.locator(".atelier-score strong").textContent(),
           "9.5 / 10",
         );
+        const quote = container.locator("blockquote");
+        assert.equal(await quote.textContent(), review);
         assert.equal(
-          await container.locator("blockquote").textContent(),
-          review,
+          await quote.evaluate((el) => getComputedStyle(el).whiteSpace),
+          "pre-line",
         );
       }
       assert.doesNotMatch(await view.content(), /private (journal|plans) 515/);
@@ -548,6 +563,48 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const editor = await page.content();
   assert.match(editor, /private journal 515/);
   assert.match(editor, /private plans 515/);
+
+  // Preview cookies are shared by every tab in the owner's browser.
+  const otherTab = await ownerContext.newPage();
+  observe(otherTab);
+  await studio(otherTab, paths[2]);
+  await otherTab.getByRole("button", { name: "Preview as Visitor" }).click();
+  await otherTab.locator(".preview-ribbon").waitFor();
+  const refresh = page.waitForResponse("**/api/games/progress");
+  await focusWindow(page);
+  const projection = await refresh;
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".preview-ribbon") ||
+      document.querySelector<HTMLTextAreaElement>('textarea[name="Notes"]')
+        ?.value === "",
+  );
+  assert.equal(
+    await page.locator(".preview-ribbon").count(),
+    1,
+    "A public refresh must enter preview without blanking the editor",
+  );
+  assert.equal(projection.headers()["x-archive-access"], "public");
+  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
+  await otherTab.close();
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  for (const name of ["Notes", "Next steps"]) {
+    assert.equal(
+      await page.locator(`textarea[name="${name}"]`).inputValue(),
+      saved["witcher-3"][name],
+    );
+  }
+  const ownerRead = await page.request.get("/api/games/progress");
+  assert.equal(ownerRead.headers()["x-archive-access"], "owner");
+  assert.deepEqual(await ownerRead.json(), saved);
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON", exact: true }).click();
+  assert.deepEqual(
+    parseImport(await readFile(await (await exported).path(), "utf8")).games,
+    { "witcher-3": saved["witcher-3"] },
+  );
+
   await page.getByRole("button", { name: "Preview as Visitor" }).click();
   await page.locator(".preview-ribbon").waitFor();
   assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
@@ -681,6 +738,8 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     await synced.waitFor();
     assert.equal(patches.length, before + 1);
     assert.equal(await input.inputValue(), String(expected));
+    if (key === "Enter")
+      assert.ok(await input.evaluate((el) => el.matches(":focus-visible")));
   }
   await enterCount(skulls, "100", 100);
   await enterCount(skulls, "-5", 0, "Tab");

@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { rules } from "./registry.ts";
-import { archiveFromRows, sameOrigin } from "./archive.ts";
+import { archiveFromRows, archiveResponse, sameOrigin } from "./archive.ts";
+
+test("progress responses identify the projection used to filter private notes", async () => {
+  const progress = { Notes: "private", review: "public" };
+  const rows = [{ gameSlug: "witcher-3", updatedAt: new Date(), progress }];
+  for (const access of ["owner", "public"] as const) {
+    const response = archiveResponse(archiveFromRows(rows, access));
+    assert.equal(response.headers.get("x-archive-access"), access);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(
+      (await response.json())["witcher-3"],
+      access === "owner" ? progress : { review: "public" },
+    );
+  }
+});
 
 test("public archive keeps dates and public data without modifying private saves", () => {
   const updatedAt = new Date("2026-11-30T23:59:00Z");
