@@ -14,15 +14,24 @@ export function Counter({
   name,
   value,
   max,
+  editable = false,
   onChange,
   disabled,
 }: {
   name: string;
   value: number;
   max: number;
+  editable?: boolean;
   onChange: (v: number) => void;
   disabled: boolean;
 }) {
+  const [draft, setDraft] = useState<string>();
+  function commit() {
+    setDraft(undefined);
+    if (draft === undefined || !/^-?\d+$/.test(draft)) return;
+    const next = Math.max(0, Math.min(max, Number(draft)));
+    if (next !== value) onChange(next);
+  }
   return (
     <span className="actions counter">
       <button
@@ -34,7 +43,27 @@ export function Counter({
         −
       </button>
       <b className="mono">
-        {value}/{max}
+        {editable ? (
+          <input
+            aria-label={name}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={max}
+            value={draft ?? value}
+            disabled={disabled}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setDraft(undefined);
+            }}
+          />
+        ) : (
+          value
+        )}
+        /{max}
       </b>
       <button
         className="btn-sm"
@@ -57,6 +86,7 @@ export function Child({ p, save, disabled }: Controls) {
         <div key={key} className="dense-row">
           {name}
           <Counter
+            editable
             name={String(name)}
             disabled={disabled}
             max={Number(max)}

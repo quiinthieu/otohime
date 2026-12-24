@@ -20,7 +20,7 @@ export const arms = BOTW_DATA.find(
 )!.items.map((i) => [i.id, i.name.split(" (")[0]]);
 export const rewards = [
   "Adult's Wallet",
-  "Stone of Agony",
+  "Echo Gem",
   "Giant's Wallet",
   "Bombchus",
   "Heart Piece",

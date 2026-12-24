@@ -2,7 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { games, gameFor } from "@/lib/games/registry";
-import { apply, exportCode } from "@/lib/games/import-parsers";
+import { apply, completeChild, exportCode } from "@/lib/games/import-parsers";
 import type { Archive, Progress } from "@/lib/games/model";
 import { RatingEditor } from "./games/rating-editor";
 import { Hub } from "./hub";
@@ -153,6 +153,15 @@ export function OwnerEditor({
             </p>
           </div>
           <div className="actions">
+            {game?.slug === "oot" && (
+              <button
+                className="btn-sm complete-oot"
+                disabled={busy}
+                onClick={() => show("Mark 100% complete")}
+              >
+                Mark 100% complete
+              </button>
+            )}
             <button className="btn-sm" onClick={download}>
               {game ? "Export JSON" : "Export All JSON"}
             </button>
@@ -197,6 +206,28 @@ export function OwnerEditor({
               saving={busy}
               commit={(raw, mode) => send("import", { raw, mode })}
             />
+          ) : modal === "Mark 100% complete" && game?.slug === "oot" ? (
+            <div className="stack">
+              <p>
+                Complete all 65 Pre-Temple milestones and set Gold Skulltulas to
+                100? Your rating, verdict, Fairy Thoughts and song will stay as
+                they are.
+              </p>
+              <div className="actions">
+                <button className="btn-sm" onClick={close}>
+                  Cancel
+                </button>
+                <button
+                  className="btn-sm btn-accent"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await saveProgress(completeChild)) close();
+                  }}
+                >
+                  Confirm completion
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="stack">
               Clear all progress for {game?.name}? Export a backup first.

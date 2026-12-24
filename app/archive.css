@@ -175,6 +175,12 @@ dialog .g-meta {
   border: none;
   padding-inline: 0;
 }
+.archive .page-head .complete-oot {
+  color: var(--sage);
+  padding-inline: 10px;
+  border: 1px solid currentColor;
+  background: var(--surface);
+}
 .archive .page-head button:enabled:hover {
   color: var(--plum);
   text-decoration: underline;
@@ -490,6 +496,22 @@ dialog .g-meta {
 .counter {
   align-self: center;
   font-size: 12px;
+}
+.counters .counter {
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+.counter input[type="number"] {
+  width: 5ch;
+  padding: 5px 2px;
+  margin-right: 4px;
+  font: 16px var(--mono);
+  text-align: center;
+  appearance: textfield;
+}
+.counter input::-webkit-inner-spin-button,
+.counter input::-webkit-outer-spin-button {
+  appearance: none;
 }
 .counters {
   justify-content: space-between;

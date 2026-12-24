@@ -97,6 +97,15 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   function observe(page: Page) {
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText;
+      if (reason !== "net::ERR_ABORTED")
+        errors.push(request.url() + " " + reason);
+    });
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        errors.push(response.status() + " " + response.url());
+    });
     page.on("console", (m) => {
       if (m.type() === "error" || /hydration|did not match/i.test(m.text()))
         errors.push(m.text());
@@ -483,6 +492,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     for (const path of [paths[0], paths[2], paths[3]]) {
       await studio(view, path);
       assert.equal(await view.locator(".rating-editor").count(), 0);
+      assert.equal(await view.getByText("Mark 100% complete").count(), 0);
       for (const [slug, review] of verdicts) {
         if (path !== paths[0] && !path.endsWith(slug)) continue;
         const container = view.locator('[data-world="' + slug + '"]');
@@ -644,6 +654,94 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     "necrophage:superior",
   ])
     assert.equal(data["witcher-3"][id], 1);
+  await studio(page, paths[2]);
+  const skulls = page.getByRole("spinbutton", { name: "Gold Skulltulas" });
+  const thoughts = page.getByRole("spinbutton", { name: "Fairy Thoughts" });
+  const patches: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      request.url().endsWith("/api/games/oot/progress")
+    )
+      patches.push(request.postDataJSON());
+  });
+  async function enterCount(
+    input: typeof skulls,
+    text: string,
+    expected: number,
+    key = "Enter",
+  ) {
+    const before = patches.length;
+    await input.fill("");
+    await input.pressSequentially(text);
+    assert.equal(patches.length, before);
+    const result = page.waitForResponse("**/api/games/oot/progress");
+    await input.press(key);
+    assert.equal((await result).status(), 200);
+    await synced.waitFor();
+    assert.equal(patches.length, before + 1);
+    assert.equal(await input.inputValue(), String(expected));
+  }
+  await enterCount(skulls, "100", 100);
+  await enterCount(skulls, "-5", 0, "Tab");
+  await enterCount(skulls, "150", 100);
+  await enterCount(thoughts, "1200", 999);
+  await studio(page, paths[2]);
+  assert.equal(await skulls.inputValue(), "100");
+  assert.equal(await thoughts.inputValue(), "999");
+  await skulls.fill("");
+  await skulls.pressSequentially("garbage");
+  await skulls.press("Tab");
+  assert.equal(await skulls.inputValue(), "100");
+  assert.equal(patches.length, 4);
+  await enterCount(skulls, "20", 20);
+  const complete = page.getByRole("button", { name: "Mark 100% complete" });
+  await complete.click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(patches.length, 5);
+  await complete.click();
+  await clickSave("Confirm completion");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await studio(page, paths[2]);
+  assert.equal(patches.length, 6);
+  assert.equal(patches[5].skulltulas, 100);
+  assert.equal(Object.values(patches[5]).filter((v) => v === 1).length, 73);
+  await page.getByText("65 / 65 complete", { exact: true }).waitFor();
+  assert.equal(await skulls.inputValue(), "100");
+  const finished = (await readProgress()).oot;
+  assert.equal(finished.rating, 9.5);
+  assert.equal(finished.review, verdicts[0][1]);
+  assert.equal(finished.thoughts, 999);
+  assert.equal(finished.song, "LA");
+  assert.equal(new Set(finished.order.split(",")).size, 3);
+
+  const visitor = await browser.newPage({ baseURL });
+  observe(visitor);
+  for (const width of [1280, 390]) {
+    await visitor.setViewportSize({ width, height: width === 390 ? 844 : 920 });
+    for (const theme of ["Light", "Dark"]) {
+      for (const path of [paths[0], paths[2]]) {
+        await studio(visitor, path);
+        await visitor.getByLabel("Theme").selectOption(theme);
+        await visitor
+          .locator('[data-world="oot"] .orbit-dial')
+          .getByText("100%")
+          .waitFor();
+        await visitor.getByText(verdicts[0][1]).waitFor();
+        assert.equal(await visitor.getByText("Mark 100% complete").count(), 0);
+        if (path === paths[2]) {
+          await visitor
+            .locator(".relic.earned")
+            .getByText("Echo Gem")
+            .waitFor();
+          await visitor.locator(".disciplines").getByText("65/65").waitFor();
+          await visitor.locator(".disciplines").getByText("100/100").waitFor();
+        }
+        await checkView(visitor, "completed", width, theme, path);
+      }
+    }
+  }
+  await visitor.close();
   const inspector = await browser.newPage({
     baseURL,
     storageState: await page.context().storageState(),
@@ -674,6 +772,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     }
   }
   await inspector.close();
+  await page.getByRole("button", { name: "Reset game" }).click();
+  await clickSave("Confirm reset");
+  assert.deepEqual((await readProgress()).oot, {});
+  assert.equal((await readProgress())["witcher-3"].rating, 9.5);
   async function checkEditor(page: Page, path: string, width: number) {
     const filters = await page.locator(".filters").evaluate((el) => {
       const header = document.querySelector(".topbar")!;

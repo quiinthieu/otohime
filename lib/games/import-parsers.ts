@@ -34,6 +34,11 @@ function strings(value: unknown, unique = true): string[] {
 }
 const children = gameFor("oot")!.tabs[0].items;
 export const fairies = children.filter((i) => i.fairy).map((i) => i.id);
+// apply() retains the saved fairy visit order and appends missing fountains.
+export const completeChild: Progress = {
+  ...Object.fromEntries(children.flatMap(keys).map((id) => [id, 1])),
+  skulltulas: 100,
+};
 export function validate(slug: string, value: unknown) {
   const allowed = rules.get(slug);
   ensure(allowed);
