@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { armory, decks, oilTier, summarize } from "./cabinet.ts";
 import { empty, games, tracked } from "./registry.ts";
 import { keys } from "./model.ts";
+import { apply, completeChild, fairies, validate } from "./import-parsers.ts";
 
 test("an empty cabinet counts tracked entries only, with no unearned trophies", () => {
   const summary = summarize(empty());
@@ -53,12 +54,12 @@ test("the shelf distinguishes partial stars, bean pairs and individual Gwent cop
   );
   assert.deepEqual(
     summary.worlds.map((w) => w.earned),
-    [["Master Sword"], ["Adult's Wallet", "Stone of Agony"], []],
+    [["Master Sword"], ["Adult's Wallet", "Echo Gem"], []],
   );
   assert.equal(summary.earnedCount, 3);
   assert.deepEqual(
     summary.featured.map((item) => item.name),
-    ["Master Sword", "Adult's Wallet", "Stone of Agony"],
+    ["Master Sword", "Adult's Wallet", "Echo Gem"],
   );
   assert.equal(summary.stars, 3);
   assert.equal(summary.maxed, 0);
@@ -111,4 +112,44 @@ test("every catalog milestone has a path to completion", () => {
       (d) => d.unique === d.names && d.copies === d.total,
     ),
   );
+});
+
+test("rating and review are independent of all 688 milestones", () => {
+  const archive = empty();
+  for (const { slug } of games)
+    archive[slug] = { rating: 10, review: "Loved it" };
+  const summary = summarize(archive);
+  assert.equal(summary.total, 688);
+  assert.equal(summary.completed, 0);
+  assert.ok(summary.worlds.every((w) => !w.percent && !w.earned.length));
+});
+
+test("one OoT patch finishes all 73 keys and preserves the playthrough", () => {
+  const prior = {
+    thoughts: 42,
+    song: "LA",
+    rating: 8.5,
+    review: "A classic",
+    [fairies[1]]: 1,
+    order: fairies[1],
+  };
+  const delta = validate("oot", completeChild);
+  assert.equal(Object.keys(delta).length, 74);
+  const oot = apply("oot", prior, delta, "patch");
+  const keysToComplete = games[1].tabs.flatMap(tracked).flatMap(keys);
+  assert.equal(keysToComplete.length, 73);
+  assert.ok(keysToComplete.every((key) => oot[key] === 1));
+  assert.deepEqual(oot, {
+    ...prior,
+    ...delta,
+    order: [fairies[1], ...fairies.filter((id) => id !== fairies[1])].join(","),
+  });
+  const world = summarize({ ...empty(), oot }).worlds[1];
+  assert.deepEqual(
+    [world.completed, world.total, world.percent],
+    [65, 65, 100],
+  );
+  assert.equal(world.earned.length, 8);
+  assert.equal(world.earned[1], "Echo Gem");
+  assert.equal(world.disciplines.Skulltulas, "100/100");
 });

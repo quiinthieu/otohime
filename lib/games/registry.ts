@@ -3,7 +3,10 @@ import { oot } from "./data/oot.ts";
 import { witcher } from "./data/witcher.ts";
 import { keys, type Game, type Archive, type Entry } from "./model.ts";
 
-export const games: Game[] = [botw, oot, witcher];
+export const games: Game[] = [botw, oot, witcher].map((game) => ({
+  ...game,
+  fields: { ...game.fields, rating: "rating", review: "review" },
+}));
 export function gameFor(slug: string) {
   return games.find((g) => g.slug === slug);
 }

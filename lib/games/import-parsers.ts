@@ -1,5 +1,6 @@
 import { SECTIONS } from "./data/temple.ts";
-import { gameFor, rules } from "./registry.ts";
+import { isRating, reviewLimit } from "./rating.ts";
+import { gameFor, rules, tracked } from "./registry.ts";
 import { keys, type Archive, type Progress } from "./model.ts";
 
 export const LIMIT = 128 * 1024;
@@ -33,14 +34,28 @@ function strings(value: unknown, unique = true): string[] {
 }
 const children = gameFor("oot")!.tabs[0].items;
 export const fairies = children.filter((i) => i.fairy).map((i) => i.id);
+// apply() retains the saved fairy visit order and appends missing fountains.
+export const completeChild: Progress = {
+  ...Object.fromEntries(children.flatMap(keys).map((id) => [id, 1])),
+  skulltulas: 100,
+};
 export function validate(slug: string, value: unknown) {
   const allowed = rules.get(slug);
   ensure(allowed);
-  const p = object(value);
+  const p = { ...object(value) };
   for (const [id, v] of Object.entries(p)) {
     const bound = allowed.get(id);
     ensure(bound !== undefined);
-    if (typeof bound === "number")
+    // Empty strings explicitly unset fields on PATCH and never persist.
+    if (bound === "rating") ensure(v === "" || isRating(v));
+    else if (bound === "review") {
+      ensure(
+        typeof v === "string" &&
+          !v.includes("\0") &&
+          v.trim().length <= reviewLimit,
+      );
+      p[id] = v.trim();
+    } else if (typeof bound === "number")
       ensure(
         typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= bound,
       );
@@ -137,6 +152,13 @@ function ootSave(x: Record<string, unknown>): ImportPlan {
   ensure(order.every((id) => fairies.includes(id)));
   return {
     title: "OOT · Pre-Temple",
+    scope: [
+      ...children.flatMap(keys),
+      "order",
+      "song",
+      "skulltulas",
+      "thoughts",
+    ],
     games: {
       oot: validate("oot", {
         ...p,
@@ -158,7 +180,8 @@ export function parseImport(raw: string): ImportPlan {
       object(x, ["app", "version", "games"]);
       const games = object(x.games);
       ensure(Object.keys(games).length);
-      for (const [slug, p] of Object.entries(games)) validate(slug, p);
+      for (const [slug, p] of Object.entries(games))
+        games[slug] = validate(slug, p);
       return { title: "Otohime archive", games: games as Archive };
     }
     const spec = [
@@ -185,9 +208,10 @@ export function parseImport(raw: string): ImportPlan {
     };
   }
   object(x, ["c", "u"]);
+  const scope = gameFor("botw")!.tabs.flatMap(tracked).flatMap(keys);
   const p: Progress = {};
   for (const id of strings(x.c)) {
-    ensure(!id.startsWith("star:") && rules.get("botw")!.has(id));
+    ensure(!id.startsWith("star:") && scope.includes(id));
     p[id] = 1;
   }
   if ("u" in x)
@@ -197,6 +221,7 @@ export function parseImport(raw: string): ImportPlan {
     }
   return {
     title: "BOTW · Gear, upgrades & recipes",
+    scope,
     games: { botw: validate("botw", p) },
   };
 }
@@ -214,7 +239,7 @@ export function apply(
   if (mode === "replace")
     for (const id of scope ?? Object.keys(p)) delete p[id];
   for (const [id, value] of Object.entries(delta)) {
-    if (mode === "merge" && typeof value === "number")
+    if (mode === "merge" && typeof value === "number" && id !== "rating")
       p[id] = Math.max(Number(p[id] || 0), value);
     else if (mode !== "merge" || value) p[id] = value;
   }

@@ -6,6 +6,7 @@ import {
   stats,
   score,
 } from "@/lib/games/model";
+import { formatRating, isRating } from "@/lib/games/rating";
 import { games, tracked } from "@/lib/games/registry";
 
 export const href = (game: Game, tab?: string, item?: Entry) =>
@@ -51,7 +52,15 @@ export function Hub({ archive }: { archive: Archive }) {
                   {g.name}
                   {g.slug === "oot" ? " (Switch 2)" : ""}
                 </Link>
-                <div className="g-meta">{g.meta}</div>
+                <div className="g-meta">
+                  {g.meta}
+                  {isRating(p.rating) && (
+                    <span className="hub-score">
+                      {" "}
+                      · Atelier Score {formatRating(p.rating)} / 10
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="sub-links">
                 {g.tabs.map((t) => {

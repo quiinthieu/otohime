@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { archiveFromRows, sameOrigin } from "./archive.ts";
+import { rules } from "./registry.ts";
+import { archiveFromRows, archiveResponse, sameOrigin } from "./archive.ts";
+
+test("progress responses identify the projection used to filter private notes", async () => {
+  const progress = { Notes: "private", review: "public" };
+  const rows = [{ gameSlug: "witcher-3", updatedAt: new Date(), progress }];
+  for (const access of ["owner", "public"] as const) {
+    const response = archiveResponse(archiveFromRows(rows, access));
+    assert.equal(response.headers.get("x-archive-access"), access);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(
+      (await response.json())["witcher-3"],
+      access === "owner" ? progress : { review: "public" },
+    );
+  }
+});
 
 test("public archive keeps dates and public data without modifying private saves", () => {
   const updatedAt = new Date("2026-11-30T23:59:00Z");
@@ -47,4 +62,26 @@ test("origin takes priority and only missing Origin permits a same-origin fetch 
     "https://other.test",
   ])
     assert.ok(!accepts({ origin: value, "sec-fetch-site": "same-origin" }));
+});
+
+test("public projection removes every notes rule across the registry", () => {
+  for (const [gameSlug, fields] of rules) {
+    // Simulate a private field added to any game, outside the Witcher snapshot.
+    fields.set("journal", "notes");
+    try {
+      const shared = { rating: 8.5, review: "Worth a second visit." };
+      const progress = { ...shared, journal: "secret" };
+      const rows = [{ gameSlug, progress, updatedAt: new Date() }];
+      assert.deepEqual(
+        archiveFromRows(rows, "public").archive[gameSlug],
+        shared,
+      );
+      assert.deepEqual(
+        archiveFromRows(rows, "owner").archive[gameSlug],
+        progress,
+      );
+    } finally {
+      fields.delete("journal");
+    }
+  }
 });

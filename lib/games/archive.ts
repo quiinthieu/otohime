@@ -1,6 +1,5 @@
 import { validate } from "./import-parsers.ts";
-import { empty, gameFor } from "./registry.ts";
-import { snapshot } from "./data/witcher.ts";
+import { empty, rules } from "./registry.ts";
 
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -20,14 +19,26 @@ export function archiveFromRows(
   const archive = empty();
   const updatedAt: Record<string, string> = {};
   for (const { gameSlug, progress, updatedAt: date } of rows) {
-    if (!gameFor(gameSlug)) continue;
-    const data = { ...validate(gameSlug, progress) };
-    if (access === "public" && gameSlug === "witcher-3") {
-      for (const [key, type] of Object.entries(snapshot))
-        if (type === "notes") delete data[key];
+    const fields = rules.get(gameSlug);
+    if (!fields) continue;
+    const data = validate(gameSlug, progress);
+    if (access === "public") {
+      for (const [key, type] of fields) if (type === "notes") delete data[key];
     }
     archive[gameSlug] = data;
     updatedAt[gameSlug] = date.toISOString();
   }
-  return { archive, updatedAt };
+  return { archive, updatedAt, access };
+}
+
+export function archiveResponse({
+  archive,
+  access,
+}: ReturnType<typeof archiveFromRows>) {
+  return Response.json(archive, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "X-Archive-Access": access,
+    },
+  });
 }

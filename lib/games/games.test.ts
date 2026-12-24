@@ -196,3 +196,87 @@ test("reject malformed OOT preferences, merge stars, replace only Gwent", () => 
     { "nr-01": 1, "q-p0-01": 1 },
   );
 });
+
+test("personal scores and verdicts validate, round trip and clear independently", () => {
+  for (const { slug } of games) {
+    for (let rating = 1; rating <= 10; rating += 0.5)
+      assert.deepEqual(validate(slug, { rating }), { rating });
+    for (const rating of [
+      -1,
+      0,
+      0.5,
+      9.3,
+      10.5,
+      NaN,
+      Infinity,
+      -Infinity,
+      true,
+      false,
+      null,
+      "9.5",
+      "bad",
+      [],
+      {},
+    ])
+      assert.throws(() => validate(slug, { rating }));
+    for (const review of [0, null, false, "x".repeat(281), "bad\0"])
+      assert.throws(() => validate(slug, { review }));
+    const verdict = { rating: 9.5, review: "世".repeat(280) };
+    const archive = { [slug]: verdict };
+    assert.deepEqual(parseImport(exportCode(archive)).games, archive);
+    const lower = parseImport(exportCode({ [slug]: { rating: 8 } }));
+    for (const mode of ["patch", "merge"] as const)
+      assert.deepEqual(apply(slug, verdict, lower.games[slug], mode), {
+        ...verdict,
+        rating: 8,
+      });
+    const trimmed = validate(slug, { review: "  " + verdict.review + " " });
+    assert.equal(trimmed.review, verdict.review);
+    const unrated = apply(
+      slug,
+      verdict,
+      validate(slug, { rating: "" }),
+      "patch",
+    );
+    assert.deepEqual(unrated, { review: verdict.review });
+    assert.deepEqual(
+      apply(slug, unrated, validate(slug, { review: "  " }), "patch"),
+      {},
+    );
+  }
+});
+
+test("legacy replacement clears only the original trackers", () => {
+  const personal = { rating: 9, review: "A keeper" };
+  for (const raw of [
+    code({ v: 1, c: {}, b: {}, f: [], sc: [], sk: 0, ft: 0 }),
+    code({
+      checked: {},
+      beans: {},
+      fairyOrder: [],
+      scarecrow: [],
+      skulltulas: 0,
+      fairyThoughts: 0,
+    }),
+    code([]),
+  ]) {
+    const plan = parseImport(raw);
+    const [slug] = Object.keys(plan.games);
+    const prior =
+      slug === "oot"
+        ? {
+            ...personal,
+            s7_bean_zr: 1,
+            "s7_bean_zr:bugs": 1,
+            thoughts: 3,
+            song: "LA",
+          }
+        : { ...personal, "old-shirt": 1, "star:hylian-hood": 4 };
+    assert.deepEqual(
+      apply(slug, prior, plan.games[slug], "replace", plan.scope),
+      personal,
+    );
+  }
+  for (const key of ["rating", "review"])
+    assert.throws(() => parseImport(code([key])));
+});

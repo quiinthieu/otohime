@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Archive } from "@/lib/games/model";
+import { formatRating } from "@/lib/games/rating";
 import { summarize } from "@/lib/games/cabinet";
 import { Hyrule } from "./hyrule";
 import { Temple } from "./temple";
@@ -30,6 +31,17 @@ function Orbit({ percent }: { percent: number }) {
         />
       </svg>
       <span>{percent}%</span>
+    </div>
+  );
+}
+
+function AtelierScore({ rating }: { rating: number }) {
+  return (
+    <div className="atelier-score">
+      <span className="index">Atelier Score</span>
+      <strong>
+        {formatRating(rating)} <small>/ 10</small>
+      </strong>
     </div>
   );
 }
@@ -80,6 +92,8 @@ function Folio({
               total,
               percent,
               description,
+              rating,
+              review,
               disciplines,
               earned,
             },
@@ -103,6 +117,12 @@ function Folio({
                 <p>
                   {completed} of {total} milestones logged. {description}
                 </p>
+                {(rating || review) && (
+                  <div className="plate-verdict">
+                    {rating && <AtelierScore rating={rating} />}
+                    {review && <blockquote>{review}</blockquote>}
+                  </div>
+                )}
                 <div className="relic-tags">
                   {earned.slice(0, 2).map((name) => (
                     <span className="earned" key={name}>
@@ -188,7 +208,7 @@ export function VisitorShowcase({
       </main>
     );
   const index = summary.worlds.findIndex((w) => w.game.slug === slug);
-  const { game, disciplines, percent } = summary.worlds[index];
+  const { game, disciplines, percent, rating, review } = summary.worlds[index];
   const match = game.tabs
     .find((t) => t.key === tab)
     ?.items.find((i) => i.name === find);
@@ -223,8 +243,17 @@ export function VisitorShowcase({
             ))}
           </div>
         </div>
-        <Orbit percent={percent} />
+        <div className="exhibition-marks">
+          {rating && <AtelierScore rating={rating} />}
+          <Orbit percent={percent} />
+        </div>
       </header>
+      {review && (
+        <aside className="public-verdict">
+          <div className="index">Public Verdict</div>
+          <blockquote>{review}</blockquote>
+        </aside>
+      )}
       {match && (
         <aside className="case catalog-match">
           <div className="index">{match.group}</div>

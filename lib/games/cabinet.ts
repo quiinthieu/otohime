@@ -1,3 +1,4 @@
+import { isRating } from "./rating.ts";
 import { games, tracked } from "./registry.ts";
 import { stats, type Archive, type Progress, type Entry } from "./model.ts";
 import { BOTW_DATA, BOTW_UPGRADES } from "./data/hyrule.ts";
@@ -19,7 +20,7 @@ export const arms = BOTW_DATA.find(
 )!.items.map((i) => [i.id, i.name.split(" (")[0]]);
 export const rewards = [
   "Adult's Wallet",
-  "Stone of Agony",
+  "Echo Gem",
   "Giant's Wallet",
   "Bombchus",
   "Heart Piece",
@@ -167,6 +168,10 @@ export function summarize(archive: Archive) {
   const worlds = games.map((game, i) => ({
     game,
     ...totals[i],
+    rating: isRating(archive[game.slug].rating)
+      ? Number(archive[game.slug].rating)
+      : undefined,
+    review: String(archive[game.slug].review || ""),
     earned: earned[i],
     disciplines: disciplines[i],
     description: descriptions[i],

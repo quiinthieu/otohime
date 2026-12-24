@@ -97,8 +97,18 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   function observe(page: Page) {
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText;
+      if (reason !== "net::ERR_ABORTED")
+        errors.push(request.url() + " " + reason);
+    });
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        errors.push(response.status() + " " + response.url());
+    });
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
+      if (m.type() === "error" || /hydration|did not match/i.test(m.text()))
+        errors.push(m.text());
     });
   }
   async function checkView(
@@ -113,6 +123,16 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       width,
       mode + path,
     );
+    for (const button of await page.locator(".rating-choice button").all()) {
+      assert.ok(
+        await button.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getClientRects().length === 1;
+        }),
+        "Clear rating should fit on one line",
+      );
+    }
     await checkContrast(page);
     if (process.env.SCREENSHOTS)
       await page.screenshot({
@@ -164,6 +184,12 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         assert.doesNotMatch(
           await page.locator("main").innerText(),
           /Import Gemini|Export|Reset game|Public Read-Only|Quick Targets|Upcoming Missables/i,
+        );
+        assert.equal(
+          await page
+            .locator(".atelier-score,.public-verdict,.plate-verdict")
+            .count(),
+          0,
         );
         await checkView(page, "visitor", width, theme, path);
         if (path === paths[0]) {
@@ -232,10 +258,11 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   }
   assert.deepEqual(errors, []);
 
-  const page = await browser.newPage({
+  const ownerContext = await browser.newContext({
     baseURL,
     viewport: { width: 1280, height: 900 },
   });
+  const page = await ownerContext.newPage();
   observe(page);
   await page.addInitScript(() => {
     for (const method of ["getItem", "setItem"] as const) {
@@ -328,7 +355,11 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const synced = page.getByText("Owner · Synced");
   await page.route(
     "**/api/games/progress",
-    (route) => route.fulfill({ body: "invalid" }),
+    (route) =>
+      route.fulfill({
+        headers: { "X-Archive-Access": "owner" },
+        body: "invalid",
+      }),
     { times: 1 },
   );
   await focusWindow(page);
@@ -412,19 +443,90 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     .getByLabel("Next steps", { exact: true })
     .fill("private plans 515");
   await clickSave("Save snapshot");
-  const saved = await (await page.request.get("/api/games/progress")).json();
+  const verdicts = [
+    ["oot", "The forest still feels like home. Every song takes me back."],
+    ["witcher-3", "Even the smallest contracts\nhave a story to tell."],
+  ] as const;
+  const readProgress = async () =>
+    (await page.request.get("/api/games/progress")).json();
+  for (const [slug, review] of verdicts) {
+    await studio(page, "/games/" + slug);
+    const score = page.getByLabel("Atelier Score", { exact: true });
+    const verdict = page.getByLabel("Public Verdict", { exact: true });
+    assert.match(
+      (await verdict.getAttribute("aria-describedby")) ?? "",
+      /verdict-count/,
+    );
+    assert.equal(
+      await page.locator("#verdict-count").getAttribute("aria-live"),
+      null,
+    );
+    const publish = () => clickSave("Save rating & verdict");
+    assert.equal(await score.locator("option").count(), 20);
+    await score.selectOption("9.5");
+    await verdict.fill("x".repeat(281));
+    await page.getByText("280 / 280", { exact: true }).waitFor();
+    await verdict.fill(review);
+    await publish();
+    await score.selectOption("8");
+    await publish();
+    await studio(page, "/games/" + slug);
+    assert.equal(await score.inputValue(), "8");
+    assert.equal(await verdict.inputValue(), review);
+    await page.getByRole("button", { name: "Clear rating" }).click();
+    await verdict.clear();
+    await publish();
+    const cleared = (await readProgress())[slug];
+    assert.ok(!("rating" in cleared) && !("review" in cleared));
+    await score.selectOption("9.5");
+    await verdict.fill(review);
+    await publish();
+  }
+  await studio(page, paths[0]);
+  assert.equal(await page.locator(".hub-score").count(), 2);
+  const saved = await readProgress();
   assert.equal(saved["witcher-3"].Notes, "private journal 515");
   assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
   const guest = await browser.newPage({ baseURL });
   observe(guest);
-  const publicData = await (
-    await guest.request.get("/api/games/progress")
-  ).json();
+  const publicRead = await guest.request.get("/api/games/progress");
+  assert.equal(publicRead.headers()["x-archive-access"], "public");
+  const publicData = await publicRead.json();
   assert.equal(publicData["witcher-3"].Region, "Novigrad");
   assert.ok(
     !("Notes" in publicData["witcher-3"]) &&
       !("Next steps" in publicData["witcher-3"]),
   );
+  for (const [slug, review] of verdicts) {
+    assert.equal(publicData[slug].rating, 9.5);
+    assert.equal(publicData[slug].review, review);
+  }
+  async function checkVerdicts(view: Page) {
+    for (const path of [paths[0], paths[2], paths[3]]) {
+      await studio(view, path);
+      assert.equal(await view.locator(".rating-editor").count(), 0);
+      assert.equal(await view.getByText("Mark 100% complete").count(), 0);
+      for (const [slug, review] of verdicts) {
+        if (path !== paths[0] && !path.endsWith(slug)) continue;
+        const container = view.locator('[data-world="' + slug + '"]');
+        assert.equal(
+          await container.locator(".atelier-score strong").textContent(),
+          "9.5 / 10",
+        );
+        const quote = container.locator("blockquote");
+        assert.equal(await quote.textContent(), review);
+        assert.equal(
+          await quote.evaluate((el) => getComputedStyle(el).whiteSpace),
+          "pre-line",
+        );
+      }
+      assert.doesNotMatch(await view.content(), /private (journal|plans) 515/);
+      const rsc = await view.request.get(path, { headers: { RSC: "1" } });
+      assert.ok(rsc.headers()["content-type"].includes("text/x-component"));
+      assert.doesNotMatch(await rsc.text(), /private (journal|plans) 515/);
+    }
+  }
+  await checkVerdicts(guest);
   for (const path of paths) {
     for (const rsc of ["0", "1"]) {
       const response = await guest.request.get(path + "?tab=loot", {
@@ -461,6 +563,48 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const editor = await page.content();
   assert.match(editor, /private journal 515/);
   assert.match(editor, /private plans 515/);
+
+  // Preview cookies are shared by every tab in the owner's browser.
+  const otherTab = await ownerContext.newPage();
+  observe(otherTab);
+  await studio(otherTab, paths[2]);
+  await otherTab.getByRole("button", { name: "Preview as Visitor" }).click();
+  await otherTab.locator(".preview-ribbon").waitFor();
+  const refresh = page.waitForResponse("**/api/games/progress");
+  await focusWindow(page);
+  const projection = await refresh;
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".preview-ribbon") ||
+      document.querySelector<HTMLTextAreaElement>('textarea[name="Notes"]')
+        ?.value === "",
+  );
+  assert.equal(
+    await page.locator(".preview-ribbon").count(),
+    1,
+    "A public refresh must enter preview without blanking the editor",
+  );
+  assert.equal(projection.headers()["x-archive-access"], "public");
+  assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
+  await otherTab.close();
+  await page.getByRole("button", { name: "Return to Editor" }).click();
+  await synced.waitFor();
+  for (const name of ["Notes", "Next steps"]) {
+    assert.equal(
+      await page.locator(`textarea[name="${name}"]`).inputValue(),
+      saved["witcher-3"][name],
+    );
+  }
+  const ownerRead = await page.request.get("/api/games/progress");
+  assert.equal(ownerRead.headers()["x-archive-access"], "owner");
+  assert.deepEqual(await ownerRead.json(), saved);
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON", exact: true }).click();
+  assert.deepEqual(
+    parseImport(await readFile(await (await exported).path(), "utf8")).games,
+    { "witcher-3": saved["witcher-3"] },
+  );
+
   await page.getByRole("button", { name: "Preview as Visitor" }).click();
   await page.locator(".preview-ribbon").waitFor();
   assert.doesNotMatch(await page.content(), /private (journal|plans) 515/);
@@ -468,10 +612,15 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await page.locator(".dossier").getByText("Lv 7", { exact: true }).waitFor();
   assert.equal(await page.locator("main textarea,main input").count(), 0);
   const previewCookie = (await page.context().cookies()).find(
-    (c) => c.name === "otohime_games_mode",
+    (c) => c.name === "otohime_games_mode" && c.path === "/games",
   );
   assert.equal(previewCookie?.path, "/games");
   assert.equal(previewCookie?.sameSite, "Lax");
+  assert.deepEqual(
+    await (await page.request.get("/api/games/progress")).json(),
+    publicData,
+  );
+  await checkVerdicts(page);
   const previewResponse = await page.request.get(paths[3]);
   assert.doesNotMatch(
     await previewResponse.text(),
@@ -562,6 +711,96 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     "necrophage:superior",
   ])
     assert.equal(data["witcher-3"][id], 1);
+  await studio(page, paths[2]);
+  const skulls = page.getByRole("spinbutton", { name: "Gold Skulltulas" });
+  const thoughts = page.getByRole("spinbutton", { name: "Fairy Thoughts" });
+  const patches: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      request.url().endsWith("/api/games/oot/progress")
+    )
+      patches.push(request.postDataJSON());
+  });
+  async function enterCount(
+    input: typeof skulls,
+    text: string,
+    expected: number,
+    key = "Enter",
+  ) {
+    const before = patches.length;
+    await input.fill("");
+    await input.pressSequentially(text);
+    assert.equal(patches.length, before);
+    const result = page.waitForResponse("**/api/games/oot/progress");
+    await input.press(key);
+    assert.equal((await result).status(), 200);
+    await synced.waitFor();
+    assert.equal(patches.length, before + 1);
+    assert.equal(await input.inputValue(), String(expected));
+    if (key === "Enter")
+      assert.ok(await input.evaluate((el) => el.matches(":focus-visible")));
+  }
+  await enterCount(skulls, "100", 100);
+  await enterCount(skulls, "-5", 0, "Tab");
+  await enterCount(skulls, "150", 100);
+  await enterCount(thoughts, "1200", 999);
+  await studio(page, paths[2]);
+  assert.equal(await skulls.inputValue(), "100");
+  assert.equal(await thoughts.inputValue(), "999");
+  await skulls.fill("");
+  await skulls.pressSequentially("garbage");
+  await skulls.press("Tab");
+  assert.equal(await skulls.inputValue(), "100");
+  assert.equal(patches.length, 4);
+  await enterCount(skulls, "20", 20);
+  const complete = page.getByRole("button", { name: "Mark 100% complete" });
+  await complete.click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(patches.length, 5);
+  await complete.click();
+  await clickSave("Confirm completion");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await studio(page, paths[2]);
+  assert.equal(patches.length, 6);
+  assert.equal(patches[5].skulltulas, 100);
+  assert.equal(Object.values(patches[5]).filter((v) => v === 1).length, 73);
+  await page.getByText("65 / 65 complete", { exact: true }).waitFor();
+  assert.equal(await skulls.inputValue(), "100");
+  const finished = (await readProgress()).oot;
+  assert.equal(finished.rating, 9.5);
+  assert.equal(finished.review, verdicts[0][1]);
+  assert.equal(finished.thoughts, 999);
+  assert.equal(finished.song, "LA");
+  assert.equal(new Set(finished.order.split(",")).size, 3);
+
+  const visitor = await browser.newPage({ baseURL });
+  observe(visitor);
+  for (const width of [1280, 390]) {
+    await visitor.setViewportSize({ width, height: width === 390 ? 844 : 920 });
+    for (const theme of ["Light", "Dark"]) {
+      for (const path of [paths[0], paths[2]]) {
+        await studio(visitor, path);
+        await visitor.getByLabel("Theme").selectOption(theme);
+        await visitor
+          .locator('[data-world="oot"] .orbit-dial')
+          .getByText("100%")
+          .waitFor();
+        await visitor.getByText(verdicts[0][1]).waitFor();
+        assert.equal(await visitor.getByText("Mark 100% complete").count(), 0);
+        if (path === paths[2]) {
+          await visitor
+            .locator(".relic.earned")
+            .getByText("Echo Gem")
+            .waitFor();
+          await visitor.locator(".disciplines").getByText("65/65").waitFor();
+          await visitor.locator(".disciplines").getByText("100/100").waitFor();
+        }
+        await checkView(visitor, "completed", width, theme, path);
+      }
+    }
+  }
+  await visitor.close();
   const inspector = await browser.newPage({
     baseURL,
     storageState: await page.context().storageState(),
@@ -592,6 +831,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     }
   }
   await inspector.close();
+  await page.getByRole("button", { name: "Reset game" }).click();
+  await clickSave("Confirm reset");
+  assert.deepEqual((await readProgress()).oot, {});
+  assert.equal((await readProgress())["witcher-3"].rating, 9.5);
   async function checkEditor(page: Page, path: string, width: number) {
     const filters = await page.locator(".filters").evaluate((el) => {
       const header = document.querySelector(".topbar")!;

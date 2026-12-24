@@ -8,10 +8,14 @@ export function PreviewControl({
   disabled?: boolean;
 }) {
   function toggle() {
-    document.cookie =
-      "otohime_games_mode=" +
-      (returning ? "; Max-Age=0" : "visitor") +
-      "; Path=/games; SameSite=Lax";
+    // Keep preview scoped to the games pages and their progress read.
+    for (const path of ["/games", "/api/games/progress"])
+      document.cookie =
+        "otohime_games_mode=" +
+        (returning ? "; Max-Age=0" : "visitor") +
+        "; Path=" +
+        path +
+        "; SameSite=Lax";
     // A client refresh leaves the original editor payload in inline scripts.
     // Replace the entire document at both privacy boundaries.
     const url = new URL(window.location.href);

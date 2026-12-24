@@ -2,8 +2,9 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { games, gameFor } from "@/lib/games/registry";
-import { apply, exportCode } from "@/lib/games/import-parsers";
+import { apply, completeChild, exportCode } from "@/lib/games/import-parsers";
 import type { Archive, Progress } from "@/lib/games/model";
+import { RatingEditor } from "./games/rating-editor";
 import { Hub } from "./hub";
 import { TrackerView } from "./tracker";
 import { Dialog, Import } from "./dialogs";
@@ -35,6 +36,12 @@ export function OwnerEditor({
       try {
         const res = await fetch("/api/games/progress", { cache: "no-store" });
         if (!res.ok) throw Error();
+        if (id !== sequence.current) return;
+        // Another tab may have entered preview or signed out.
+        if (res.headers.get("x-archive-access") !== "owner") {
+          window.location.reload();
+          return;
+        }
         const data = await res.json();
         if (id === sequence.current) {
           confirmed.current = data;
@@ -106,6 +113,8 @@ export function OwnerEditor({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const saveProgress = (delta: Progress) =>
+    send(slug + "/progress", delta, slug);
   const openImport = () => show("Import Code"),
     close = () => show("");
   const navigation = (
@@ -150,6 +159,15 @@ export function OwnerEditor({
             </p>
           </div>
           <div className="actions">
+            {game?.slug === "oot" && (
+              <button
+                className="btn-sm complete-oot"
+                disabled={busy}
+                onClick={() => show("Mark 100% complete")}
+              >
+                Mark 100% complete
+              </button>
+            )}
             <button className="btn-sm" onClick={download}>
               {game ? "Export JSON" : "Export All JSON"}
             </button>
@@ -158,6 +176,13 @@ export function OwnerEditor({
             </button>
           </div>
         </div>
+        {game && (
+          <RatingEditor
+            key={game.slug}
+            p={archive[game.slug]}
+            save={saveProgress}
+          />
+        )}
         {game ? (
           <TrackerView
             key={[game.slug, tab, find].join("/")}
@@ -167,7 +192,7 @@ export function OwnerEditor({
             p={archive[game.slug]}
             owner
             disabled={false}
-            save={(delta) => send(game.slug + "/progress", delta, game.slug)}
+            save={saveProgress}
           />
         ) : (
           <Hub archive={archive} />
@@ -187,6 +212,28 @@ export function OwnerEditor({
               saving={busy}
               commit={(raw, mode) => send("import", { raw, mode })}
             />
+          ) : modal === "Mark 100% complete" && game?.slug === "oot" ? (
+            <div className="stack">
+              <p>
+                Complete all 65 Pre-Temple milestones and set Gold Skulltulas to
+                100? Your rating, verdict, Fairy Thoughts and song will stay as
+                they are.
+              </p>
+              <div className="actions">
+                <button className="btn-sm" onClick={close}>
+                  Cancel
+                </button>
+                <button
+                  className="btn-sm btn-accent"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await saveProgress(completeChild)) close();
+                  }}
+                >
+                  Confirm completion
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="stack">
               Clear all progress for {game?.name}? Export a backup first.
