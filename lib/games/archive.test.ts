@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { rules } from "./registry.ts";
 import { archiveFromRows, sameOrigin } from "./archive.ts";
 
 test("public archive keeps dates and public data without modifying private saves", () => {
@@ -47,4 +48,26 @@ test("origin takes priority and only missing Origin permits a same-origin fetch 
     "https://other.test",
   ])
     assert.ok(!accepts({ origin: value, "sec-fetch-site": "same-origin" }));
+});
+
+test("public projection removes every notes rule across the registry", () => {
+  for (const [gameSlug, fields] of rules) {
+    // Simulate a private field added to any game, outside the Witcher snapshot.
+    fields.set("journal", "notes");
+    try {
+      const shared = { rating: 8.5, review: "Worth a second visit." };
+      const progress = { ...shared, journal: "secret" };
+      const rows = [{ gameSlug, progress, updatedAt: new Date() }];
+      assert.deepEqual(
+        archiveFromRows(rows, "public").archive[gameSlug],
+        shared,
+      );
+      assert.deepEqual(
+        archiveFromRows(rows, "owner").archive[gameSlug],
+        progress,
+      );
+    } finally {
+      fields.delete("journal");
+    }
+  }
 });

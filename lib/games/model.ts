@@ -26,7 +26,10 @@ export interface Game {
   short: string;
   meta: string;
   tabs: Tracker[];
-  fields?: Record<string, number | string[] | "text" | "notes">;
+  fields?: Record<
+    string,
+    number | string[] | "text" | "notes" | "rating" | "review"
+  >;
 }
 export const distinct = (items: string[]) => Array.from(new Set(items));
 export const lines = (...parts: unknown[]) =>

@@ -468,10 +468,14 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await page.locator(".dossier").getByText("Lv 7", { exact: true }).waitFor();
   assert.equal(await page.locator("main textarea,main input").count(), 0);
   const previewCookie = (await page.context().cookies()).find(
-    (c) => c.name === "otohime_games_mode",
+    (c) => c.name === "otohime_games_mode" && c.path === "/games",
   );
   assert.equal(previewCookie?.path, "/games");
   assert.equal(previewCookie?.sameSite, "Lax");
+  assert.deepEqual(
+    await (await page.request.get("/api/games/progress")).json(),
+    publicData,
+  );
   const previewResponse = await page.request.get(paths[3]);
   assert.doesNotMatch(
     await previewResponse.text(),

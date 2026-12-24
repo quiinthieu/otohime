@@ -162,7 +162,7 @@ export function Import({
           </select>
           <p>
             {mode === "merge"
-              ? "Keep higher counts and add checked items. Incoming text replaces existing text."
+              ? "Keep higher counts and add checked items. Incoming ratings and text replace existing values."
               : "Clear existing progress in the listed scope before importing."}
           </p>
           {Object.entries(plan.games).map(([slug, p]) => {

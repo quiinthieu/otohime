@@ -112,3 +112,13 @@ test("every catalog milestone has a path to completion", () => {
     ),
   );
 });
+
+test("rating and review are independent of all 688 milestones", () => {
+  const archive = empty();
+  for (const { slug } of games)
+    archive[slug] = { rating: 10, review: "Loved it" };
+  const summary = summarize(archive);
+  assert.equal(summary.total, 688);
+  assert.equal(summary.completed, 0);
+  assert.ok(summary.worlds.every((w) => !w.percent && !w.earned.length));
+});
