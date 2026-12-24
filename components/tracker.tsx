@@ -16,6 +16,7 @@ import {
   cutoffs,
 } from "@/lib/games/data/continent";
 import { SECTIONS, rupees, ALL_FAIRY_FEES } from "@/lib/games/data/temple";
+import { journal } from "@/lib/games/data/totk";
 import { tracked } from "@/lib/games/registry";
 import { href, matches } from "./hub";
 import { Dialog } from "./dialogs";
@@ -42,6 +43,31 @@ function Guide({ paragraphs }: { paragraphs: string[] }) {
     </article>
   );
 }
+function Stars({
+  id,
+  name,
+  p,
+  disabled,
+  save,
+}: { id: string; name: string } & Pick<Controls, "p" | "disabled" | "save">) {
+  return (
+    <div className="stars">
+      {[1, 2, 3, 4].map((n) => (
+        <button
+          key={n}
+          disabled={disabled}
+          aria-label={name + " ★" + n}
+          aria-pressed={Number(p[id]) >= n}
+          className={"star-btn " + (Number(p[id]) >= n ? "lit" : "")}
+          onClick={() => save({ [id]: p[id] === n ? 0 : n })}
+        >
+          ★{n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EntryRow({
   item,
   p,
@@ -52,6 +78,23 @@ function EntryRow({
   const { done, value, max } = score(item, p);
   const id = item.id;
   const ids = keys(item);
+  if (item.limit)
+    return (
+      <div className="dense-row exploration-row">
+        <div>
+          <strong>{item.name}</strong>
+          {item.detail && <p>{item.detail}</p>}
+        </div>
+        <Counter
+          editable
+          disabled={disabled}
+          name={item.name}
+          value={value}
+          max={max}
+          onChange={(v) => save({ [id]: v })}
+        />
+      </div>
+    );
   const refOnly = id.startsWith("loot");
   return (
     <div className={"entry " + (done ? "done" : "")}>
@@ -59,9 +102,9 @@ function EntryRow({
         <input
           type="checkbox"
           aria-label={item.name}
-          checked={done}
+          checked={!!p[id]}
           disabled={disabled}
-          onChange={() => save({ [id]: Number(!done) })}
+          onChange={() => save({ [id]: Number(!p[id]) })}
         />
       )}
       <div className="grow">
@@ -100,6 +143,15 @@ function EntryRow({
           </details>
         )}
       </div>
+      {item.upgrade && (
+        <Stars
+          id={item.upgrade}
+          name={item.name}
+          p={p}
+          save={save}
+          disabled={disabled}
+        />
+      )}
       {item.bean && (
         <div className="actions">
           {ids.map((id, n) => (
@@ -275,6 +327,13 @@ export function TrackerView({
           </div>
         </section>
       )}
+      {key === "journal" && <Snapshot fields={journal} {...controls} />}
+      {key === "armory" && (
+        <p className="note">
+          Check a piece when found. Tap its current star to return to base.
+          Upgradeable pieces count as complete at four stars.
+        </p>
+      )}
       {key === "child" && <Child {...controls} />}
       {key === "fees" && (
         <>
@@ -329,15 +388,24 @@ export function TrackerView({
       {!!items.length && !groups.length && (
         <p>No results. Try another filter or search.</p>
       )}
-      <div className={upgrade ? "upgrade-grid knot" : "checklist knot"}>
+      <div
+        className={
+          upgrade || key === "armory" || key === "exploration"
+            ? "upgrade-grid knot"
+            : "checklist knot"
+        }
+      >
         {groups.map((group) => {
           const rows = filtered.filter((i) => i.group === group),
             all = items.filter((i) => i.group === group);
-          const complete = all.every((i) => score(i, p).done);
+          const armory = key === "armory";
+          const complete = all.every((i) =>
+            armory ? !!p[i.id] : score(i, p).done,
+          );
           return (
             <details
               key={group}
-              open
+              open={key !== "journey" || groups[0] === group || !!query}
               className="armor-card"
               id={all[0].bean ? "beans" : undefined}
             >
@@ -350,11 +418,18 @@ export function TrackerView({
                       ? all.length + " entries"
                       : "· " + stats(all, p).completed + "/" + all.length}
                   </small>
+                  {armory && all[0].upgrade && (
+                    <span className="armor-bonus">
+                      {all.filter((i) => p[i.id]).length} collected ·{" "}
+                      {all.reduce((n, i) => n + Number(p[i.upgrade!] || 0), 0)}{" "}
+                      / {all.length * 4} ★
+                    </span>
+                  )}
                   {upgrade && (
                     <span className="armor-bonus">{all[0].detail}</span>
                   )}
                 </span>
-                {owner && (upgrade || key === "gear") && (
+                {owner && (upgrade || key === "gear" || armory) && (
                   <button
                     className="btn-sm"
                     disabled={disabled}
@@ -377,6 +452,18 @@ export function TrackerView({
                         : "Complete set"}
                   </button>
                 )}
+                {armory && all[0].upgrade && (
+                  <button
+                    className="btn-sm"
+                    disabled={disabled || all.every((i) => score(i, p).done)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      save(Object.fromEntries(all.map((i) => [i.upgrade!, 4])));
+                    }}
+                  >
+                    Max set
+                  </button>
+                )}
               </summary>
               <GroupNote group={group} />
               {upgrade ? (
@@ -384,24 +471,7 @@ export function TrackerView({
                   {rows.map((i) => (
                     <div key={i.id} className="piece-row">
                       {i.name}
-                      <div className="stars">
-                        {[1, 2, 3, 4].map((n) => (
-                          <button
-                            key={n}
-                            disabled={disabled}
-                            aria-label={i.name + " ★" + n}
-                            aria-pressed={Number(p[i.id]) >= n}
-                            className={
-                              "star-btn " + (Number(p[i.id]) >= n ? "lit" : "")
-                            }
-                            onClick={() =>
-                              save({ [i.id]: p[i.id] === n ? 0 : n })
-                            }
-                          >
-                            ★{n}
-                          </button>
-                        ))}
-                      </div>
+                      <Stars id={i.id} name={i.name} {...controls} />
                     </div>
                   ))}
                   <div className="mat-bar">

@@ -44,7 +44,7 @@ export function Hub({ archive }: { archive: Archive }) {
           const p = archive[g.slug],
             bar = totals[n];
           return (
-            <div className="game-row" key={g.slug}>
+            <div className="game-row" data-world={g.slug} key={g.slug}>
               <div>
                 <Link className="g-name" href={href(g)}>
                   <em>0{n + 1}</em>{" "}
@@ -54,6 +54,9 @@ export function Hub({ archive }: { archive: Archive }) {
                 </Link>
                 <div className="g-meta">
                   {g.meta}
+                  {g.playing && (
+                    <span className="playing">Currently Playing</span>
+                  )}
                   {isRating(p.rating) && (
                     <span className="hub-score">
                       {" "}

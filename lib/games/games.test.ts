@@ -21,7 +21,27 @@ import {
   QUADRANTS,
 } from "./data/continent.ts";
 import { cards } from "./data/witcher.ts";
-import { keys } from "./model.ts";
+import { keys, stats } from "./model.ts";
+import { armor, counters, medals, tears, towers, totk } from "./data/totk.ts";
+
+test("TotK tracks sets, full exploration targets and the separate final Tear", () => {
+  assert.equal(totk.meta, "The Legend of Zelda · Switch 2");
+  assert.equal(towers.length, 15);
+  assert.equal(new Set(towers.map((i) => i.name)).size, 15);
+  assert.equal(tears.length, 12);
+  assert.equal(tears[11].name, "Final Tear");
+  assert.deepEqual(
+    medals.map((i) => parseInt(i.detail)),
+    [87, 69, 4, 35, 40, 14],
+  );
+  const gear = armor.flatMap((g) => g.pieces);
+  assert.equal(gear.filter((i) => i.upgrade).length, 25);
+  const targets = [gear[0], counters[0]];
+  assert.deepEqual(
+    stats(targets, { "glide-mask": 1, "star:glide-mask": 3, shrines: 152 }),
+    { completed: 1, total: 2, percent: 50 },
+  );
+});
 
 test("complete Canvas catalogs with distinct progress keys", () => {
   assert.deepEqual(

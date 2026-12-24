@@ -8,6 +8,8 @@ export interface Entry {
   detail: string;
   tags?: string[];
   risk?: boolean;
+  limit?: number;
+  upgrade?: string;
   tiers?: string[];
   copies?: { id: string; location: string }[];
   bean?: boolean;
@@ -25,6 +27,7 @@ export interface Game {
   name: string;
   short: string;
   meta: string;
+  playing?: boolean;
   tabs: Tracker[];
   fields?: Record<
     string,
@@ -39,14 +42,19 @@ export const lines = (...parts: unknown[]) =>
     .replace(/<[^>]+>/g, "")
     .replaceAll("&amp;", "&");
 export function keys(item: Entry) {
+  if (item.upgrade) return [item.id, item.upgrade];
   return (
     item.copies?.map((c) => c.id) ??
     (item.bean ? [item.id, item.id + ":bugs"] : [item.id])
   );
 }
+export function bound(item: Entry, key: string) {
+  return item.limit ?? (item.tiers || key === item.upgrade ? 4 : 1);
+}
 export function score(item: Entry, p: Progress) {
-  const value = keys(item).reduce((sum, k) => sum + Number(p[k] || 0), 0);
-  const max = item.tiers ? 4 : keys(item).length;
+  const ids = keys(item);
+  const value = ids.reduce((sum, k) => sum + Number(p[k] || 0), 0);
+  const max = ids.reduce((sum, k) => sum + bound(item, k), 0);
   return { value, max, done: value === max };
 }
 export function stats(items: Entry[], p: Progress) {
