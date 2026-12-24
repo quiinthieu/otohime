@@ -129,20 +129,29 @@ export async function checkContrast(page: Page) {
   });
   // Measure the background beneath the ring without the outline itself.
   await theme.blur();
-  const { data, info } = await sharp(
-    await page.screenshot({
+  // Chrome can repeat the first rows beyond 16,384 physical pixels.
+  // Clip tall trackers into strips so every probe samples its own row.
+  const { width, height, strip } = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+    strip: Math.floor(12000 / devicePixelRatio),
+  }));
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y += strip) {
+    const image = await page.screenshot({
       fullPage: true,
+      clip: { x: 0, y, width, height: Math.min(strip, height - y) },
       scale: "css",
       style:
         "* { -webkit-text-fill-color:transparent!important; text-decoration-color:transparent!important }",
-    }),
-  )
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+    });
+    rows.push(await sharp(image).removeAlpha().raw().toBuffer());
+  }
+  const data = Buffer.concat(rows);
+  assert.equal(data.length, width * height * 3);
   const min = { normal: Infinity, large: Infinity, ui: Infinity };
   for (const { x, y, kind, color, label } of probes) {
-    const offset = (Math.floor(y) * info.width + Math.floor(x)) * 3;
+    const offset = (Math.floor(y) * width + Math.floor(x)) * 3;
     const a = luminance(color.match(/[\d.]+/g)!.map(Number));
     const b = luminance([...data.subarray(offset, offset + 3)]);
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
