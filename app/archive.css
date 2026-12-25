@@ -329,6 +329,10 @@ dialog .g-meta {
   color: var(--lavender);
 }
 .tag-cut,
+.tag-game {
+  white-space: nowrap;
+}
+.tag-cut,
 .danger {
   color: var(--plum);
 }

@@ -684,3 +684,24 @@ body:has(.topbar a[href="/account"]) .colophon a[href="/sign-in"] {
     padding: 5px 8px;
   }
 }
+details.case > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+details.case > summary::before {
+  content: "▸";
+  color: var(--ink-2);
+}
+details.case[open] > summary {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+details.case[open] > summary::before {
+  content: "▾";
+}
+details.case > summary h3 {
+  flex: 1;
+}

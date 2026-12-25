@@ -203,7 +203,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         if (path === paths[0]) {
           const plates = page.locator(".world-plate");
           assert.equal(await plates.count(), games.length);
-          await page.getByText(/4 Worlds · 777 Milestones/i).waitFor();
+          await page.getByText(/4 Worlds · 994 Milestones/i).waitFor();
           await page.locator('[data-world="totk"] .playing').waitFor();
           const boxes = await plates.evaluateAll((items) =>
             items.map((item) => item.getBoundingClientRect().toJSON()),
@@ -219,7 +219,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           assert.ok(Math.abs(boxes[0].width - boxes[3].width) < 1);
         } else if (path === kingdom) {
           await page.locator("header .playing").waitFor();
-          assert.equal(await page.locator(".layer-entry").count(), 12);
+          assert.equal(await page.locator(".layer-entry").count(), 13);
           assert.equal(await page.locator(".relic.awaiting").count(), 9);
           assert.equal(
             await page.locator('.topbar a[href="/sign-in"]').count(),
@@ -230,8 +230,42 @@ test("public archive, owner saves and Canvas migration", async (t) => {
             await page.locator("main").innerText(),
             /Notes|Next steps|Import|Export/i,
           );
-          await page.getByRole("button", { name: "Sky", exact: true }).click();
-          assert.equal(await page.locator(".armory section").count(), 3);
+          // Each exhibit has its own filters; whole cases match a source.
+          const shelf = async (group: string, name: string) => {
+            await page
+              .getByRole("group", { name: group })
+              .getByRole("button", { name, exact: true })
+              .click();
+          };
+          for (const [name, cases] of [
+            ["Amiibo", 9],
+            ["In-Game Only", 35],
+            ["All", 44],
+          ] as const) {
+            await shelf("Armory filter", name);
+            assert.equal(await page.locator(".armory .case").count(), cases);
+          }
+          assert.equal(await page.locator(".armory .piece").count(), 135);
+          assert.equal(
+            await page.locator(".armory .rank[aria-label]").count(),
+            103,
+          );
+          await shelf("Armory filter", "Collected");
+          await page.getByText("The first find will appear here.").waitFor();
+          await shelf("Armory filter", "All");
+          for (const [name, pieces] of [
+            ["Amiibo-Exclusive", 29],
+            ["In-Game", 29],
+            ["All", 58],
+          ] as const) {
+            await shelf("Fabric filter", name);
+            assert.equal(await page.locator(".fabrics .piece").count(), pieces);
+          }
+          await page
+            .getByText("0 of 58 · In-Game 0/29 · Amiibo-Exclusive 0/29")
+            .waitFor();
+          assert.equal(await page.locator(".gear-pedestal .case").count(), 7);
+          await page.getByText("0 of 51 keepsakes").waitFor();
         } else if (path === paths[1]) {
           assert.equal(await page.locator(".relic").count(), 11);
           for (const name of ["Base", "DLC", "Amiibo", "Maxed ★★★★", "All"]) {
@@ -485,6 +519,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     { shrines: 153 },
     { "tear:13": 1 },
     { "star:glide-mask": 5 },
+    { "star:majoras-mask": 1 },
+    { "star:fabric:pixel": 1 },
+    { "fabric:unknown": 1 },
     { rating: 9.1 },
     { review: "x".repeat(281) },
   ]) {
@@ -519,10 +556,54 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     assert.equal(await field.inputValue(), expected);
   }
   await clickSave("Increase Lightroots");
-  await page.getByRole("link", { name: /Armory & Great Fairy/ }).click();
-  await clickSave("Complete set");
+  // Wait for each tab to render before using its filters.
+  const tab = async (name: RegExp) => {
+    await page.getByRole("link", { name }).click();
+    await page.locator(".seg-item.on").filter({ hasText: name }).waitFor();
+  };
+  await tab(/^Armory/);
+  await page.getByText("0 collected · 0 / 412 ★ · 0 / 135 complete").waitFor();
+  await page.getByLabel("Search tracker").fill("Glide");
+  await clickSave("Collect set");
   await clickSave("Max set");
   assert.equal(await page.locator(".star-btn.lit").count(), 12);
+  await page.getByLabel("Search tracker").clear();
+  const pill = (name: string) =>
+    page.locator(".filters").getByRole("button", { name, exact: true }).click();
+  await pill("Amiibo");
+  assert.equal(await page.locator(".armor-card").count(), 9);
+  assert.equal(await page.locator(".entry").count(), 26);
+  assert.equal(
+    await page
+      .locator(".entry")
+      .filter({ hasText: "In-Game + Amiibo" })
+      .count(),
+    26,
+  );
+  await clickSave("Cap of Twilight ★2");
+  await page.getByText("1 collected · 2 / 12 ★").waitFor();
+  await pill("Non-upgradeable");
+  assert.equal(await page.locator(".entry").count(), 32);
+  assert.equal(await page.locator(".entry .star-btn").count(), 0);
+  assert.equal(await page.locator(".entry .fixed-mark").count(), 32);
+  await clickSave("Majora’s Mask", "checkbox");
+  await pill("Maxed ★★★★");
+  assert.equal(await page.locator(".entry").count(), 3);
+  await pill("Owned");
+  assert.equal(await page.locator(".entry").count(), 5);
+  await tab(/^Paraglider Fabrics/);
+  await pill("Amiibo-Exclusive");
+  assert.equal(await page.locator(".entry").count(), 29);
+  await clickSave("Sage of Spirit Fabric", "checkbox");
+  await pill("In-Game");
+  assert.equal(await page.locator(".entry").count(), 29);
+  await tab(/^Key Items/);
+  await pill("Amiibo-Exclusive");
+  assert.equal(await page.locator(".entry").count(), 1);
+  await clickSave("Epona", "checkbox");
+  await pill("Amiibo");
+  assert.equal(await page.locator(".entry").count(), 9);
+  await clickSave("Biggoron’s Sword", "checkbox");
   await page.getByRole("link", { name: /Private Notes/ }).click();
   await page.getByLabel("Notes", { exact: true }).fill("private sky 515");
   await page.getByLabel("Next steps", { exact: true }).fill("private dive 515");
@@ -578,6 +659,13 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(saved.totk["tower:landing"], 1);
   assert.equal(saved.totk["great-sky-island"], 1);
   assert.equal(saved.totk["star:glide-mask"], 4);
+  assert.equal(saved.totk["star:cap-of-twilight"], 2);
+  assert.equal(saved.totk["cap-of-twilight"], 1);
+  assert.equal(saved.totk["majoras-mask"], 1);
+  assert.ok(!("star:majoras-mask" in saved.totk));
+  assert.equal(saved.totk["fabric:sage-of-spirit"], 1);
+  assert.equal(saved.totk["horse:epona"], 1);
+  assert.equal(saved.totk["arm:biggoron"], 1);
   assert.equal(saved.totk.shrines, 12);
   assert.equal(saved.totk.koroks, 31);
   const guest = await browser.newPage({ baseURL });
@@ -624,6 +712,30 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         assert.equal(
           await view.locator('.rank[aria-label="4 of 4 stars"]').count(),
           3,
+        );
+        // Closed cases keep their pieces in the DOM.
+        assert.equal(
+          await view.locator('.rank[aria-label="2 of 4 stars"]').count(),
+          1,
+        );
+        await view
+          .getByText("5 of 135 pieces collected · 3 at four stars")
+          .waitFor();
+        await view
+          .getByText("1 of 58 · In-Game 0/29 · Amiibo-Exclusive 1/29")
+          .waitFor();
+        await view.getByText("2 of 51 keepsakes").waitFor();
+        await view
+          .getByRole("group", { name: "Gear filter" })
+          .getByRole("button", { name: "Collected", exact: true })
+          .click();
+        assert.deepEqual(
+          await view.locator(".gear-pedestal .piece").allInnerTexts(),
+          ["✦ Biggoron’s Sword", "✦ Epona"],
+        );
+        assert.equal(
+          await view.locator("main .star-btn,main .btn-sm.fp").count(),
+          0,
         );
         const html = await view.request.get(kingdom + "?tab=journal");
         assert.doesNotMatch(await html.text(), privateValues);
@@ -957,7 +1069,13 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         if (path !== paths[0] && theme === "Light")
           await checkEditor(inspector, path, width);
         if (path === kingdom) {
-          for (const tab of ["exploration", "armory", "journal"]) {
+          for (const tab of [
+            "exploration",
+            "armory",
+            "fabrics",
+            "items",
+            "journal",
+          ]) {
             await studio(inspector, path + "?tab=" + tab);
             await checkView(inspector, "editor-" + tab, width, theme, path);
           }

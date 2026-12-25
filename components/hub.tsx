@@ -7,7 +7,7 @@ import {
   score,
 } from "@/lib/games/model";
 import { formatRating, isRating } from "@/lib/games/rating";
-import { games, tracked } from "@/lib/games/registry";
+import { games, milestones, tracked } from "@/lib/games/registry";
 
 export const href = (game: Game, tab?: string, item?: Entry) =>
   "/games/" +
@@ -31,9 +31,7 @@ export function matches(i: Entry, q: string) {
     .includes(q.toLowerCase().trim());
 }
 export function Hub({ archive }: { archive: Archive }) {
-  const totals = games.map((g) =>
-    stats(g.tabs.flatMap(tracked), archive[g.slug]),
-  );
+  const totals = games.map((g) => stats(milestones(g), archive[g.slug]));
   const pending = catalog.filter(
     ({ game, item }) => item.risk && !score(item, archive[game.slug]).done,
   );

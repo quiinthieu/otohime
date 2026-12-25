@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { games, empty, rules } from "./registry.ts";
+import { games, empty, milestones, rules } from "./registry.ts";
 import {
   apply,
   exportCode,
@@ -21,8 +21,20 @@ import {
   QUADRANTS,
 } from "./data/continent.ts";
 import { cards } from "./data/witcher.ts";
-import { keys, stats } from "./model.ts";
-import { armor, counters, medals, tears, towers, totk } from "./data/totk.ts";
+import { distinct, keys, stats } from "./model.ts";
+import {
+  armor,
+  counters,
+  fabrics,
+  keyItems,
+  medals,
+  tears,
+  towers,
+  totk,
+} from "./data/totk.ts";
+import { fairies } from "./import-parsers.ts";
+import { reviewLimit } from "./rating.ts";
+import pr50 from "./fixtures/totk-pr50-rules.json" with { type: "json" };
 
 test("TotK tracks sets, full exploration targets and the separate final Tear", () => {
   assert.equal(totk.meta, "The Legend of Zelda · Switch 2");
@@ -35,7 +47,52 @@ test("TotK tracks sets, full exploration targets and the separate final Tear", (
     [87, 69, 4, 35, 40, 14],
   );
   const gear = armor.flatMap((g) => g.pieces);
-  assert.equal(gear.filter((i) => i.upgrade).length, 25);
+  assert.equal(gear.length, 135);
+  assert.equal(new Set(gear.map((i) => i.id)).size, 135);
+  assert.equal(gear.filter((i) => i.upgrade).length, 103);
+  const count = (list: string[]) =>
+    Object.fromEntries(
+      distinct(list).map((v) => [v, list.filter((x) => x === v).length]),
+    );
+  assert.deepEqual(count(gear.map((i) => i.slot!)), {
+    Body: 38,
+    Legs: 38,
+    Head: 58,
+    "Full Set": 1,
+  });
+  assert.equal(
+    gear.find((i) => i.slot === "Full Set")?.name,
+    "Ancient Hero’s Aspect",
+  );
+  // Great Fairies cannot upgrade these, so they have no star key at all.
+  const fixed = gear.filter((i) => !i.upgrade).map((i) => i.id);
+  assert.equal(fixed.length, 32);
+  for (const id of [
+    "archaic-tunic",
+    "mystic-robe",
+    "majoras-mask",
+    "korok-mask",
+    "dark-hood",
+    "island-lobster-shirt",
+    "bokoblin-mask",
+  ])
+    assert.ok(fixed.includes(id), id);
+  // Amiibo only repeat in-game armor; nothing in the armory is amiibo-only.
+  const amiibo = gear.filter((i) => i.source === "In-Game + Amiibo");
+  assert.equal(amiibo.length, 26);
+  assert.deepEqual(count(gear.map((i) => i.source!)), {
+    "In-Game": 109,
+    "In-Game + Amiibo": 26,
+  });
+  assert.ok(amiibo.every((i) => i.upgrade && / amiibo\.$/.test(i.detail)));
+  assert.match(
+    gear.find((i) => i.id === "cap-of-twilight")!.detail,
+    /Link \(Twilight Princess\) or Link \(Super Smash Bros\.\)/,
+  );
+  assert.equal(
+    gear.find((i) => i.id === "tunic-of-the-wild")?.source,
+    "In-Game",
+  );
   const targets = [gear[0], counters[0]];
   assert.deepEqual(
     stats(targets, { "glide-mask": 1, "star:glide-mask": 3, shrines: 152 }),
@@ -50,7 +107,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
       [135, 70, 53, 0],
       [65, 0, 0],
       [101, 180, 36, 38, 21],
-      [50, 11, 28, 0],
+      [50, 12, 135, 58, 58, 0],
     ],
   );
   assert.deepEqual(
@@ -80,14 +137,18 @@ test("complete Canvas catalogs with distinct progress keys", () => {
     );
   }
   assert.equal(new Set(cards.flatMap(keys)).size, 255);
+  // TotK repeats a few entries on its gear tab with the same key.
   for (const g of games)
     assert.equal(
       rules.get(g.slug)?.size,
-      g.tabs
-        .flatMap((t) => t.items)
-        .filter((i) => !i.id.startsWith("loot"))
-        .flatMap(keys).length + Object.keys(g.fields ?? {}).length,
+      new Set(
+        g.tabs
+          .flatMap((t) => t.items)
+          .filter((i) => !i.id.startsWith("loot"))
+          .flatMap(keys),
+      ).size + Object.keys(g.fields ?? {}).length,
     );
+  assert.equal(rules.get("totk")?.size, 413);
 });
 test("TotK bounds and four-world backups include only catalogued fields", () => {
   const bounds = {
@@ -99,6 +160,7 @@ test("TotK bounds and four-world backups include only catalogued fields", () => 
     wells: 58,
     signs: 81,
     koroks: 1000,
+    maps: 31,
     stones: 12,
     schematics: 34,
     compendium: 509,
@@ -106,13 +168,24 @@ test("TotK bounds and four-world backups include only catalogued fields", () => 
     "tear:12": 1,
     "glide-mask": 1,
     "star:glide-mask": 4,
+    "majoras-mask": 1,
+    "fabric:sage-of-spirit": 1,
+    "horse:epona": 1,
+    "arm:biggoron": 1,
   };
   for (const [id, max] of Object.entries(bounds)) {
     assert.equal(rules.get("totk")?.get(id), max);
     for (const value of [-1, max + 1, 0.5, Infinity, NaN, String(max)])
       assert.throws(() => validate("totk", { [id]: value }));
   }
-  for (const id of ["star:archaic-tunic", "tear:13", "tower:unknown"])
+  for (const id of [
+    "star:archaic-tunic",
+    "star:majoras-mask",
+    "star:dark-hood",
+    "star:fabric:pixel",
+    "tear:13",
+    "tower:unknown",
+  ])
     assert.throws(() => validate("totk", { [id]: 1 }));
   const archive = {
     botw: { "old-shirt": 1 },
@@ -137,6 +210,154 @@ test("TotK bounds and four-world backups include only catalogued fields", () => 
     ],
     undefined,
   );
+});
+
+test("TotK fabrics separate 29 in-game finds from 29 amiibo exclusives", () => {
+  assert.equal(fabrics.length, 58);
+  assert.equal(new Set(fabrics.map((i) => i.id)).size, 58);
+  const inGame = fabrics.filter((i) => i.source === "In-Game");
+  const amiibo = fabrics.filter((i) => i.source === "Amiibo-Exclusive");
+  assert.deepEqual([inGame.length, amiibo.length], [29, 29]);
+  assert.ok(fabrics.every((i) => i.name.endsWith(" Fabric") && i.detail));
+  assert.ok(amiibo.every((i) => i.detail.endsWith(" amiibo")));
+  assert.ok(inGame.every((i) => !/amiibo/i.test(i.detail)));
+  for (const [id, figure] of [
+    ["fabric:sage-of-spirit", "Mineru’s Construct"],
+    ["fabric:sage-of-wind", "Tulin"],
+    ["fabric:mirror-of-twilight", "Wolf Link"],
+    ["fabric:demon-king", "Ganondorf (Super Smash Bros.)"],
+  ])
+    assert.ok(fabrics.find((i) => i.id === id)?.detail.includes(figure), id);
+  assert.ok(inGame.some((i) => i.id === "fabric:ordinary"));
+});
+
+test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", () => {
+  const ids = new Set(keyItems.map((i) => i.id));
+  for (const id of [
+    "paraglider",
+    "camera",
+    "autobuild",
+    "key:compendium",
+    "key:heros-path",
+    "key:sensor",
+    "key:medallion-1",
+    "key:medallion-2",
+    "key:medallion-3",
+    "key:earthwake",
+    "vow:fifth",
+    "solemn:fifth",
+    "master-sword",
+    "arm:hylian-shield",
+    "arm:daybreaker",
+    "keep:hestu",
+    "keep:wells",
+    "horse:epona",
+    "horse:royal-saddle",
+  ])
+    assert.ok(ids.has(id), id);
+  const legacy = keyItems.filter((i) => i.group === "Legacy & Amiibo Arms");
+  assert.equal(legacy.length, 8);
+  // Each legacy arm has an in-game source before its amiibo.
+  assert.ok(
+    legacy.every(
+      (i) => i.source === "In-Game + Amiibo" && / · .+ amiibo$/.test(i.detail),
+    ),
+  );
+  assert.deepEqual(
+    keyItems.filter((i) => i.source === "Amiibo-Exclusive").map((i) => i.id),
+    ["horse:epona"],
+  );
+  // Vows stay spoiler-safe: no sage names beyond the four temple companions.
+  assert.ok(
+    keyItems
+      .filter((i) => i.group === "Sages’ Vows")
+      .every((i) => !/Mineru|Zelda|Ganondorf/.test(i.name + i.detail)),
+  );
+  // Shared entries reuse their original keys and count once.
+  const shared = keyItems.filter((i) =>
+    totk.tabs.some(
+      (t) => t.key !== "items" && t.items.some((j) => j.id === i.id),
+    ),
+  );
+  assert.deepEqual(
+    shared.map((i) => i.id),
+    [
+      "paraglider",
+      "camera",
+      "autobuild",
+      "master-sword",
+      "fabric:koltins",
+      "fabric:robbies",
+      "fabric:addisons",
+    ],
+  );
+  assert.equal(milestones(totk).length, 306);
+});
+
+test("every PR #50 TotK key keeps its bound so live saves load unchanged", () => {
+  const saved = rules.get("totk")!;
+  assert.equal(Object.keys(pr50).length, 118);
+  for (const [id, bound] of Object.entries(pr50))
+    assert.deepEqual(saved.get(id), bound, id);
+  // A fully populated PR #50 row validates and survives a replace import.
+  const row = Object.fromEntries(
+    Object.entries(pr50).map(([id, bound]) => [
+      id,
+      typeof bound === "number"
+        ? bound
+        : bound === "rating"
+          ? 9.5
+          : "kept " + id,
+    ]),
+  );
+  assert.deepEqual(validate("totk", row), row);
+  assert.deepEqual(apply("totk", {}, row, "replace"), row);
+  assert.deepEqual(apply("totk", row, {}, "merge"), row);
+  assert.deepEqual(parseImport(exportCode({ totk: row })).games.totk, row);
+});
+
+test("a full four-world archive stays under the import limit and round trips", () => {
+  const value = (id: string, bound: unknown) =>
+    typeof bound === "number"
+      ? bound
+      : bound === "rating"
+        ? 10
+        : bound === "review"
+          ? "r".repeat(reviewLimit)
+          : bound === "notes"
+            ? "n".repeat(3000)
+            : Array.isArray(bound)
+              ? bound.at(-1)
+              : id === "song"
+                ? "LRYXALRY"
+                : id === "order"
+                  ? fairies.join(",")
+                  : "t".repeat(160);
+  const archive = Object.fromEntries(
+    games.map((g) => [
+      g.slug,
+      Object.fromEntries(
+        [...rules.get(g.slug)!].map(([id, bound]) => [id, value(id, bound)]),
+      ),
+    ]),
+  );
+  const raw = exportCode(archive);
+  const bytes = new TextEncoder().encode(raw).length;
+  assert.ok(bytes < LIMIT / 2, bytes + " bytes");
+  const body = JSON.stringify({ raw, mode: "replace" });
+  assert.ok(new TextEncoder().encode(body).length < LIMIT);
+  const plan = parseImport(raw);
+  assert.deepEqual(plan.games, archive);
+  for (const g of games) {
+    assert.deepEqual(
+      apply(g.slug, {}, plan.games[g.slug], "replace"),
+      archive[g.slug],
+    );
+    assert.deepEqual(
+      apply(g.slug, archive[g.slug], plan.games[g.slug], "merge"),
+      archive[g.slug],
+    );
+  }
 });
 
 const code = (v: unknown) => btoa(JSON.stringify(v));

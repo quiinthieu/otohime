@@ -8,6 +8,7 @@ import {
   stats,
   type Game,
   type Entry,
+  type Progress,
 } from "@/lib/games/model";
 import {
   PHASES,
@@ -68,6 +69,22 @@ function Stars({
   );
 }
 
+// Armory, fabric and gear pills; other tabs filter by each entry's category.
+function pass(pill: string, i: Entry, p: Progress) {
+  const rules: Record<string, boolean> = {
+    All: true,
+    "In-Game": i.source === "In-Game",
+    Amiibo: !!i.source?.includes("Amiibo"),
+    "Amiibo-Exclusive": i.source === "Amiibo-Exclusive",
+    Upgradeable: !!i.upgrade,
+    "Non-upgradeable": !i.upgrade,
+    "Maxed ★★★★": !!i.upgrade && p[i.upgrade] === 4,
+    Owned: !!p[i.id],
+    Missing: !p[i.id],
+  };
+  return rules[pill] ?? i.filter === pill;
+}
+
 function EntryRow({
   item,
   p,
@@ -110,6 +127,12 @@ function EntryRow({
       <div className="grow">
         <strong>{item.name}</strong>
         {filter && <span className="tag-game">{item.filter}</span>}
+        {item.slot && <span className="tag-game">{item.slot}</span>}
+        {item.source && (
+          <span className={item.source === "In-Game" ? "tag-game" : "tag-cut"}>
+            {item.source}
+          </span>
+        )}
         {item.fairy && <span className="tag-game">{fee(p, id)}</span>}
         {item.tags?.map((tag) => (
           <span
@@ -151,6 +174,14 @@ function EntryRow({
           save={save}
           disabled={disabled}
         />
+      )}
+      {item.slot && !item.upgrade && (
+        <span
+          className="tag-cut fixed-mark"
+          title="Great Fairies cannot upgrade this"
+        >
+          Fixed · No Fairies
+        </span>
       )}
       {item.bean && (
         <div className="actions">
@@ -223,7 +254,7 @@ export function TrackerView({
     upgrade = key === "stars";
   const filtered = items.filter(
     (i) =>
-      (category === "All" || category === i.filter) &&
+      pass(category, i, p) &&
       (!hide || !score(i, p).done) &&
       (!risk || i.risk) &&
       matches(i, query),
@@ -273,6 +304,13 @@ export function TrackerView({
             {upgrade &&
               items.reduce((n, i) => n + Number(p[i.id] || 0), 0) +
                 " / 280 ★ · "}
+            {key === "armory" &&
+              items.filter((i) => p[i.id]).length +
+                " collected · " +
+                items.reduce((n, i) => n + Number(p[i.upgrade!] || 0), 0) +
+                " / " +
+                items.filter((i) => i.upgrade).length * 4 +
+                " ★ · "}
             {total.completed} / {total.total}{" "}
             {upgrade ? "★★★★ maxed" : "complete"}
           </b>
@@ -314,7 +352,9 @@ export function TrackerView({
             </label>
           </div>
           <div className="pills">
-            {["All", ...distinct(items.map((i) => i.filter))].map((c) => (
+            {(
+              current.pills ?? ["All", ...distinct(items.map((i) => i.filter))]
+            ).map((c) => (
               <button
                 key={c}
                 className={"fp " + (category === c ? "on" : "")}
@@ -331,7 +371,8 @@ export function TrackerView({
       {key === "armory" && (
         <p className="note">
           Check a piece when found. Tap its current star to return to base.
-          Upgradeable pieces count as complete at four stars.
+          Upgradeable pieces count as complete at four stars. Fixed pieces
+          cannot be upgraded by Great Fairies and count once collected.
         </p>
       )}
       {key === "child" && <Child {...controls} />}
@@ -405,7 +446,12 @@ export function TrackerView({
           return (
             <details
               key={group}
-              open={key !== "journey" || groups[0] === group || !!query}
+              open={
+                !["journey", "armory", "fabrics", "items"].includes(key) ||
+                groups[0] === group ||
+                !!query ||
+                category !== "All"
+              }
               className="armor-card"
               id={all[0].bean ? "beans" : undefined}
             >
@@ -418,11 +464,18 @@ export function TrackerView({
                       ? all.length + " entries"
                       : "· " + stats(all, p).completed + "/" + all.length}
                   </small>
-                  {armory && all[0].upgrade && (
+                  {armory && (
                     <span className="armor-bonus">
                       {all.filter((i) => p[i.id]).length} collected ·{" "}
-                      {all.reduce((n, i) => n + Number(p[i.upgrade!] || 0), 0)}{" "}
-                      / {all.length * 4} ★
+                      {all[0].upgrade
+                        ? all.reduce(
+                            (n, i) => n + Number(p[i.upgrade!] || 0),
+                            0,
+                          ) +
+                          " / " +
+                          all.length * 4 +
+                          " ★"
+                        : "Fixed · No Fairies"}
                     </span>
                   )}
                   {upgrade && (
@@ -449,7 +502,7 @@ export function TrackerView({
                       ? "Clear set"
                       : upgrade
                         ? "Max set"
-                        : "Complete set"}
+                        : "Collect set"}
                   </button>
                 )}
                 {armory && all[0].upgrade && (

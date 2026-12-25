@@ -14,6 +14,13 @@ export function gameFor(slug: string) {
 export function tracked(tab: { items: Entry[] }) {
   return tab.items.filter((i) => !i.id.startsWith("loot"));
 }
+// TotK lists a few entries on two tabs with one key; count each once.
+export function milestones(game: Game) {
+  const seen = new Set<string>();
+  return game.tabs
+    .flatMap(tracked)
+    .filter((i) => !seen.has(i.id) && !!seen.add(i.id));
+}
 export function empty(): Archive {
   return Object.fromEntries(games.map((g) => [g.slug, {}]));
 }

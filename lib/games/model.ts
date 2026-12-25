@@ -14,6 +14,8 @@ export interface Entry {
   copies?: { id: string; location: string }[];
   bean?: boolean;
   fairy?: boolean;
+  slot?: string;
+  source?: string;
 }
 export interface Tracker {
   key: string;
@@ -21,6 +23,7 @@ export interface Tracker {
   chip?: string;
   items: Entry[];
   guide?: string[];
+  pills?: string[];
 }
 export interface Game {
   slug: string;

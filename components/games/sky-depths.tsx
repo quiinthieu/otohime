@@ -1,7 +1,8 @@
-import { skyArmory } from "@/lib/games/cabinet";
+import { keyGear, showcase, skyArmory } from "@/lib/games/cabinet";
 import {
   counters,
   depths,
+  fabrics,
   medals,
   story,
   tears,
@@ -14,6 +15,10 @@ import { Gallery } from "./gallery";
 export function SkyDepths({ p }: { p: Progress }) {
   const cases = skyArmory(p);
   const pieces = cases.flatMap((g) => g.pieces);
+  const gear = keyGear(p);
+  const found = (items: { id: string }[]) =>
+    items.filter((i) => p[i.id]).length;
+  const source = (name: string) => fabrics.filter((i) => i.source === name);
   const layers = [
     { name: "Sky", groups: ["Sky & Surface"] },
     { name: "Surface", groups: ["Surface", "Across Hyrule"] },
@@ -93,17 +98,60 @@ export function SkyDepths({ p }: { p: Progress }) {
         </div>
       </Exhibit>
       <Exhibit
-        title="Armory Highlights"
+        title="Armory"
         note={
           pieces.filter((i) => i.acquired).length +
           " of " +
           pieces.length +
-          " pieces collected"
+          " pieces collected · " +
+          pieces.filter((i) => i.maxed).length +
+          " at four stars"
         }
       >
         <Gallery
           cases={cases}
-          filters={["All", "Maxed ★★★★", "Sky", "Surface", "Depths"]}
+          collapsible
+          filters={["All", "Collected", "Maxed ★★★★", "Amiibo", "In-Game Only"]}
+        />
+      </Exhibit>
+      <Exhibit
+        title="Paraglider Fabrics"
+        note={
+          found(fabrics) +
+          " of " +
+          fabrics.length +
+          " · In-Game " +
+          found(source("In-Game")) +
+          "/" +
+          source("In-Game").length +
+          " · Amiibo-Exclusive " +
+          found(source("Amiibo-Exclusive")) +
+          "/" +
+          source("Amiibo-Exclusive").length
+        }
+      >
+        <Gallery
+          cases={showcase(fabrics, p)}
+          className="fabrics"
+          label="Fabric filter"
+          filters={["All", "Collected", "In-Game", "Amiibo-Exclusive"]}
+        />
+      </Exhibit>
+      <Exhibit
+        title="Legendary, Amiibo & Key Gear"
+        note={
+          found(gear.flatMap((g) => g.pieces)) +
+          " of " +
+          gear.flatMap((g) => g.pieces).length +
+          " keepsakes"
+        }
+      >
+        <Gallery
+          cases={gear}
+          collapsible
+          className="gear-pedestal"
+          label="Gear filter"
+          filters={["All", "Collected"]}
         />
       </Exhibit>
     </>

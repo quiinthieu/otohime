@@ -48,7 +48,18 @@ test("public archive keeps dates and public data without modifying private saves
 });
 
 test("TotK notes stay in the owner projection only", async () => {
-  const shown = { rating: 9.5, review: "Above the clouds", shrines: 4 };
+  const shown = {
+    rating: 9.5,
+    review: "Above the clouds",
+    shrines: 4,
+    maps: 31,
+    "glide-mask": 1,
+    "star:glide-mask": 4,
+    "majoras-mask": 1,
+    "fabric:sage-of-spirit": 1,
+    "horse:epona": 1,
+    "solemn:fifth": 1,
+  };
   const progress = { ...shown, Notes: "private", "Next steps": "later" };
   const rows = [{ gameSlug: "totk", updatedAt: new Date(), progress }];
   const guest = archiveFromRows(rows, "public");
