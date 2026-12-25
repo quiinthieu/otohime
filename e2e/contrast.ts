@@ -111,7 +111,12 @@ export async function checkContrast(page: Page) {
       const rect = el.getBoundingClientRect();
       const fill = el.querySelector(".fill");
       const active = el.hasAttribute("aria-current");
-      if (!rect.width || (!active && !fill && !parseFloat(style.borderWidth)))
+      // A closed group keeps layout boxes for controls it does not paint.
+      if (
+        !rect.width ||
+        (!active && !fill && !parseFloat(style.borderWidth)) ||
+        (el.closest("details:not([open])") && !el.closest("summary"))
+      )
         continue;
       probes.push({
         x: rect.left + rect.width / 2,
