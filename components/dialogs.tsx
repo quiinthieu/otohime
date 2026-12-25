@@ -92,7 +92,7 @@ export function SearchDialog({
           prefetch={false}
           href={href(game, tab.key, item)}
           onClick={close}
-          key={game.slug + item.id}
+          key={game.slug + tab.key + item.id}
         >
           <span className="grow">{item.name}</span>
           <small>

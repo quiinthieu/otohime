@@ -16,11 +16,11 @@ test("an empty cabinet counts tracked entries only, with no unearned trophies", 
       summary.stars,
       summary.skulls,
     ],
-    [777, 0, 0, 0, 0, 0],
+    [994, 0, 0, 0, 0, 0],
   );
   assert.deepEqual(
     summary.worlds.map((w) => w.total),
-    [258, 65, 365, 89],
+    [258, 65, 365, 306],
   );
   assert.ok(summary.worlds.every((w) => w.percent === 0 && !w.earned.length));
   assert.deepEqual(summary.featured, []);
@@ -92,7 +92,7 @@ test("every catalog milestone has a path to completion", () => {
       full.copies,
       full.superior,
     ],
-    [777, 100, 24, 380, 255, 12],
+    [994, 100, 24, 692, 255, 12],
   );
   assert.equal(
     armory(archive.botw)
@@ -100,7 +100,7 @@ test("every catalog milestone has a path to completion", () => {
       .filter((i) => i.maxed).length,
     70,
   );
-  assert.equal(full.earnedCount, 89);
+  assert.equal(full.earnedCount, 117);
   assert.deepEqual(
     full.featured.map(({ game }) => game.slug),
     ["botw", "oot", "witcher-3", "totk", "botw", "oot"],
@@ -110,7 +110,21 @@ test("every catalog milestone has a path to completion", () => {
   const kingdom = full.worlds[3].earned;
   assert.ok(kingdom.includes("Skyview Towers · 15/15"));
   assert.ok(kingdom.includes("Dragon’s Tears"));
-  assert.equal(kingdom.filter(name => name.endsWith(" Medal")).length, 6);
+  assert.ok(kingdom.includes("All 1,000 Korok Seeds"));
+  assert.ok(kingdom.includes("All 31 Old Maps"));
+  assert.ok(kingdom.includes("Paraglider Fabrics · 58/58"));
+  // Fixed armor groups count once collected but never earn a star trophy.
+  assert.equal(kingdom.filter((name) => name.endsWith(" ★★★★")).length, 35);
+  assert.ok(!kingdom.includes("Mystic ★★★★"));
+  assert.deepEqual(full.worlds[3].disciplines, {
+    Journey: "17/17",
+    Armory: "135/135",
+    Fabrics: "58/58",
+    Towers: "15/15",
+    Tears: "12/12",
+    Medals: "6/6",
+  });
+  assert.equal(kingdom.filter((name) => name.endsWith(" Medal")).length, 6);
   assert.equal(full.worlds[2].earned.length, 18);
   assert.equal(full.worlds[1].earned.length, 8);
   assert.ok(
@@ -125,7 +139,7 @@ test("rating and review are independent of all milestones", () => {
   for (const { slug } of games)
     archive[slug] = { rating: 10, review: "Loved it" };
   const summary = summarize(archive);
-  assert.equal(summary.total, 777);
+  assert.equal(summary.total, 994);
   assert.equal(summary.completed, 0);
   assert.ok(summary.worlds.every((w) => !w.percent && !w.earned.length));
 });
@@ -140,9 +154,11 @@ test("TotK counts completed targets once and only awards finished groups", () =>
   };
   const partial = summarize({ ...empty(), totk: p });
   const world = partial.worlds[3];
-  assert.deepEqual([world.completed, world.total, world.percent], [2, 89, 2]);
+  assert.deepEqual([world.completed, world.total, world.percent], [2, 306, 1]);
   assert.equal(partial.stars, 3);
-  assert.equal(partial.starLimit, 380);
+  assert.equal(partial.starLimit, 692);
+  assert.equal(world.disciplines.Armory, "1/135");
+  assert.equal(world.disciplines.Fabrics, "0/58");
   assert.deepEqual(world.earned, [
     "All 120 Lightroots",
     "Flux Construct Medal",
@@ -152,7 +168,7 @@ test("TotK counts completed targets once and only awards finished groups", () =>
     totk: { ...p, shrines: 152, "star:glide-mask": 4 },
   });
   assert.equal(full.worlds[3].completed, 4);
-  assert.equal(full.worlds[3].percent, 4);
+  assert.equal(full.worlds[3].percent, 1);
   assert.ok(full.worlds[3].earned.includes("All 152 Shrines of Light"));
 });
 

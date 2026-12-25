@@ -1,6 +1,8 @@
 import {
   armor,
   counters,
+  fabrics,
+  keyItems,
   medals as monsters,
   tears,
   towers,
@@ -8,8 +10,14 @@ import {
   depths,
 } from "./data/totk.ts";
 import { isRating } from "./rating.ts";
-import { games, tracked } from "./registry.ts";
-import { stats, type Archive, type Progress, type Entry } from "./model.ts";
+import { games, milestones } from "./registry.ts";
+import {
+  distinct,
+  stats,
+  type Archive,
+  type Progress,
+  type Entry,
+} from "./model.ts";
 import { BOTW_DATA, BOTW_UPGRADES } from "./data/hyrule.ts";
 import { oot } from "./data/oot.ts";
 import { botw } from "./data/botw.ts";
@@ -89,28 +97,46 @@ export function oilTier(p: Progress, id: string) {
   return "Uncrafted";
 }
 
-export function skyArmory(p: Progress) {
-  return armor.map(({ group, filter, pieces }) => {
-    const maxed = pieces.every((i) => i.upgrade && p[i.upgrade] === 4);
+// Gallery categories: TotK armor groups share one source, so a group
+// filter of "Amiibo" or "In-Game Only" matches each of its pieces.
+const categories: Record<string, string> = {
+  "In-Game": "in-game only",
+  "In-Game + Amiibo": "amiibo",
+  "Amiibo-Exclusive": "amiibo-exclusive",
+};
+export function showcase(items: Entry[], p: Progress) {
+  return distinct(items.map((i) => i.group)).map((name) => {
+    const pieces = items.filter((i) => i.group === name);
     return {
-      name: group,
-      category: filter.toLowerCase(),
-      pieces: pieces.map(({ id, name, upgrade }) => ({
+      name,
+      category: categories[pieces[0].source!],
+      pieces: pieces.map(({ id, name, upgrade, slot }) => ({
         id,
         name,
         acquired: !!p[id],
-        maxed,
+        maxed: !!upgrade && p[upgrade] === 4,
         rank: upgrade ? Number(p[upgrade] || 0) : null,
+        fixed: !!slot && !upgrade,
       })),
     };
   });
 }
+export const skyArmory = (p: Progress) =>
+  showcase(
+    armor.flatMap((g) => g.pieces),
+    p,
+  );
+// Story and fabric entries repeated on the gear tab already have exhibits.
+const shown = new Set([...story, ...depths, ...fabrics].map((i) => i.id));
+export const keyGear = (p: Progress) =>
+  showcase(
+    keyItems.filter((i) => !shown.has(i.id)),
+    p,
+  );
 
 export function summarize(archive: Archive) {
   const { botw: b, oot: o, "witcher-3": w, totk: t } = archive;
-  const totals = games.map((g) =>
-    stats(g.tabs.flatMap(tracked), archive[g.slug]),
-  );
+  const totals = games.map((g) => stats(milestones(g), archive[g.slug]));
   const total = totals.reduce((sum, t) => sum + t.total, 0);
   const completed = totals.reduce((sum, t) => sum + t.completed, 0);
   const stars = [...upgrades.keys()].reduce(
@@ -127,7 +153,9 @@ export function summarize(archive: Archive) {
   const copies = CARDS.filter((c) => w[c.id]).length;
   const superior = OILS.filter((o) => w[o.id + ":superior"]).length;
   const sky = skyArmory(t);
-  const skyPieces = sky.flatMap((g) => g.pieces).filter((i) => i.rank !== null);
+  const gear = sky.flatMap((g) => g.pieces);
+  const owned = gear.filter((i) => i.acquired).length;
+  const skyPieces = gear.filter((i) => i.rank !== null);
   const skyStars = skyPieces.reduce((n, piece) => n + (piece.rank ?? 0), 0);
   const earned: Record<string, string[]> = {
     botw: [...medals, ...arms.filter(([id]) => b[id])]
@@ -154,12 +182,15 @@ export function summarize(archive: Archive) {
         : []),
       ...counters
         .filter((i) => t[i.id] === i.limit)
-        .map((i) => "All " + i.limit + " " + i.name),
+        .map((i) => "All " + i.limit.toLocaleString("en") + " " + i.name),
       ...(tears.every((i) => t[i.id]) ? ["Dragon’s Tears"] : []),
       ...monsters.filter((i) => t[i.id]).map((i) => i.name + " Medal"),
       ...sky
         .filter((g) => g.pieces.every((i) => i.maxed))
         .map((g) => g.name + " ★★★★"),
+      ...(fabrics.every((i) => t[i.id])
+        ? [`Paraglider Fabrics · ${fabrics.length}/${fabrics.length}`]
+        : []),
     ],
   };
   const count = (items: Entry[], p: Progress) => stats(items, p).completed;
@@ -189,6 +220,8 @@ export function summarize(archive: Archive) {
     totk: {
       Journey:
         count([...story, ...depths], t) + "/" + (story.length + depths.length),
+      Armory: owned + "/" + gear.length,
+      Fabrics: count(fabrics, t) + "/" + fabrics.length,
       Towers: count(towers, t) + "/" + towers.length,
       Tears: count(tears, t) + "/" + tears.length,
       Medals: count(monsters, t) + "/" + monsters.length,

@@ -234,10 +234,11 @@ dialog .g-meta {
   flex-wrap: wrap;
   row-gap: 2px;
 }
-.archive[data-world="totk"] .checklist .entry > .grow {
+/* Rows with a source badge keep the name | badge | detail columns. */
+.archive[data-world="totk"] .checklist .entry > .grow:not(:has(> span)) {
   grid-template-columns: 1fr 1fr;
 }
-.archive[data-world="totk"] .entry .grow > p {
+.archive[data-world="totk"] .entry .grow:not(:has(> span)) > p {
   grid-column: 2;
 }
 .archive[data-world="totk"] .armor-head {
@@ -327,6 +328,10 @@ dialog .g-meta {
 .armor-bonus {
   font: 11px/1.55 var(--mono);
   color: var(--lavender);
+}
+.tag-cut,
+.tag-game {
+  white-space: nowrap;
 }
 .tag-cut,
 .danger {
