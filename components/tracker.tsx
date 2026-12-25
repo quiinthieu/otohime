@@ -505,7 +505,7 @@ export function TrackerView({
                         : "Collect set"}
                   </button>
                 )}
-                {armory && all[0].upgrade && (
+                {owner && armory && all[0].upgrade && (
                   <button
                     className="btn-sm"
                     disabled={disabled || all.every((i) => score(i, p).done)}

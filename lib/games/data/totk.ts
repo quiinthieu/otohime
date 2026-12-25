@@ -447,7 +447,7 @@ export const fabrics = [
     ["Horse-God", "Pony Points Ledger · 5 Pony Points"],
     [
       "Monster-Control-Crew",
-      "Finish all three “Bring Peace” adventures for the Monster Control Crew",
+      "Finish all six “Bring Peace” adventures for the Monster Control Crew",
     ],
     ["Zonai Survey Team", "Wortsworth · “Messages from an Ancient Era”"],
     ["Cece", "Sayge · first visit to the Kochi Dye Shop"],
@@ -600,7 +600,7 @@ export const keyItems = [
   ...catalog("Legacy & Amiibo Arms", both, [
     [
       "Biggoron’s Sword",
-      "Akkala House of Bones · " +
+      "Akkala House of Bones · Bargainer Statues · " +
         scan("Link (Ocarina of Time)", "Young Link (Super Smash Bros.)"),
       "arm:biggoron",
     ],
@@ -617,7 +617,8 @@ export const keyItems = [
     ],
     [
       "Fierce Deity Sword",
-      "“Misko’s Treasure: The Fierce Deity” · " + scan("Link (Majora’s Mask)"),
+      "“Misko’s Treasure: The Fierce Deity” · Bargainer Statues · " +
+        scan("Link (Majora’s Mask)"),
       "arm:fierce-deity-sword",
     ],
     [
@@ -628,7 +629,7 @@ export const keyItems = [
     ],
     [
       "Dusk Bow",
-      "Hyrule Castle’s tallest spire · Bargainer Statues · " +
+      "Hyrule Castle’s tallest spire (respawns each Blood Moon) · " +
         scan("Zelda (Super Smash Bros.)"),
       "arm:dusk-bow",
     ],

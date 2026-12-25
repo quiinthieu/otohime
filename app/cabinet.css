@@ -690,6 +690,9 @@ details.case > summary {
   align-items: center;
   gap: 4px 12px;
 }
+details.case > summary::-webkit-details-marker {
+  display: none;
+}
 details.case > summary::before {
   content: "▸";
   color: var(--ink-2);

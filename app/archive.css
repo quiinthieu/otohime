@@ -234,10 +234,11 @@ dialog .g-meta {
   flex-wrap: wrap;
   row-gap: 2px;
 }
-.archive[data-world="totk"] .checklist .entry > .grow {
+/* Rows with a source badge keep the name | badge | detail columns. */
+.archive[data-world="totk"] .checklist .entry > .grow:not(:has(> span)) {
   grid-template-columns: 1fr 1fr;
 }
-.archive[data-world="totk"] .entry .grow > p {
+.archive[data-world="totk"] .entry .grow:not(:has(> span)) > p {
   grid-column: 2;
 }
 .archive[data-world="totk"] .armor-head {

@@ -591,13 +591,34 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(await page.locator(".entry").count(), 3);
   await pill("Owned");
   assert.equal(await page.locator(".entry").count(), 5);
+  // At desktop width the source badge sits between the name and detail.
+  const badgeBesideName = async () => {
+    assert.equal(page.viewportSize()?.width, 1280);
+    const rows = await page.locator(".entry:visible").evaluateAll((entries) =>
+      entries.map((entry) => {
+        const box = (s: string) =>
+          entry.querySelector(":scope > .grow > " + s)!.getBoundingClientRect();
+        const [name, badge, detail] = [box("strong"), box("span"), box("p")];
+        return (
+          badge.top < name.bottom &&
+          badge.bottom > name.top &&
+          badge.top < detail.bottom &&
+          badge.left >= name.right &&
+          badge.right <= detail.left
+        );
+      }),
+    );
+    assert.ok(rows.length && rows.every(Boolean), String(rows));
+  };
   await tab(/^Paraglider Fabrics/);
+  await badgeBesideName();
   await pill("Amiibo-Exclusive");
   assert.equal(await page.locator(".entry").count(), 29);
   await clickSave("Sage of Spirit Fabric", "checkbox");
   await pill("In-Game");
   assert.equal(await page.locator(".entry").count(), 29);
   await tab(/^Key Items/);
+  await badgeBesideName();
   await pill("Amiibo-Exclusive");
   assert.equal(await page.locator(".entry").count(), 1);
   await clickSave("Epona", "checkbox");

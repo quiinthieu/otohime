@@ -229,6 +229,11 @@ test("TotK fabrics separate 29 in-game finds from 29 amiibo exclusives", () => {
   ])
     assert.ok(fabrics.find((i) => i.id === id)?.detail.includes(figure), id);
   assert.ok(inGame.some((i) => i.id === "fabric:ordinary"));
+  // Three squads each run two “Bring Peace” adventures.
+  assert.match(
+    fabrics.find((i) => i.id === "fabric:monster-control-crew")!.detail,
+    /all six “Bring Peace” adventures/,
+  );
 });
 
 test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", () => {
@@ -262,6 +267,20 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
     legacy.every(
       (i) => i.source === "In-Game + Amiibo" && / · .+ amiibo$/.test(i.detail),
     ),
+  );
+  // Bargainer Statues restock six of them; the Dusk Bow is not for sale.
+  assert.deepEqual(
+    legacy
+      .filter((i) => i.detail.includes("Bargainer Statues"))
+      .map((i) => i.id),
+    [
+      "arm:biggoron",
+      "arm:hero-sword",
+      "arm:fierce-deity-sword",
+      "arm:dusk-claymore",
+      "arm:boomerang",
+      "arm:sea-breeze-shield",
+    ],
   );
   assert.deepEqual(
     keyItems.filter((i) => i.source === "Amiibo-Exclusive").map((i) => i.id),
