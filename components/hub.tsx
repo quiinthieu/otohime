@@ -10,7 +10,7 @@ import { formatRating, isRating } from "@/lib/games/rating";
 import { journey } from "@/lib/games/journey";
 import { games, milestones, tracked } from "@/lib/games/registry";
 
-export const href = (game: Game, tab?: string, item?: Entry) =>
+export const href = (game: Game, tab?: string, item?: Pick<Entry, "name">) =>
   "/games/" +
   game.slug +
   (tab ? "?tab=" + tab : "") +

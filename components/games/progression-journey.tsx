@@ -5,6 +5,11 @@ import { journey, readouts } from "@/lib/games/journey";
 import { href, matches } from "../hub";
 import type { Controls } from "../extras";
 
+function section(row: keyof ReturnType<typeof readouts>) {
+  if (row === "towers") return { name: "Skyview Towers" };
+  if (row === "medals") return { name: "Monster Medals" };
+}
+
 function Rule({ value, total }: { value: number; total: number }) {
   return (
     <div className="track" aria-hidden="true">
@@ -102,6 +107,7 @@ export function ProgressionJourney({
           key={phase.number}
           className="road-phase knot"
           data-active={phase === active}
+          aria-current={phase === active ? "step" : undefined}
         >
           <header>
             <span className="road-number">{phase.number}</span>
@@ -110,8 +116,7 @@ export function ProgressionJourney({
               <p>{phase.subtitle}</p>
             </div>
             <span className="mono">
-              {phase.completed} / {phase.total} ·{" "}
-              {!phase.next ? "Done" : phase === active ? "Active" : "Up next"}
+              {phase.completed} / {phase.total} · {phase.status}
             </span>
           </header>
           {phase.rows.map((row) => {
@@ -131,8 +136,8 @@ export function ProgressionJourney({
                             ? " mapped"
                             : ""}
                       </span>
-                      <Link href={href(totk, tab)}>
-                        {totk.tabs.find((t) => t.key === tab)?.name} ↗
+                      <Link href={href(totk, tab, section(row))}>
+                        {totk.tabs.find((t) => t.key === tab)?.name} →
                       </Link>
                     </div>
                   ))}

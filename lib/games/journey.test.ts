@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { totkSpoilers } from "./fixtures/totk-spoilers.ts";
 import { journeySteps, phases, totk } from "./data/totk.ts";
 import { journey, readouts } from "./journey.ts";
 import { summarize } from "./cabinet.ts";
@@ -19,7 +21,7 @@ test("all 413 PR #51 IDs, field types and limits are unchanged", () => {
   );
 });
 
-test("the seven phases follow wall order and keep later identities out of the catalog", () => {
+test("the seven phases follow the quest and wall order", () => {
   assert.deepEqual(
     phases.map((phase) => phase.steps.length),
     [4, 14, 4, 13, 7, 7, 5],
@@ -31,18 +33,44 @@ test("the seven phases follow wall order and keep later identities out of the ca
   assert.deepEqual(
     phases[3].steps.map((s) => s.id),
     [
+      "tear:1",
       "road:impa-temple",
-      ...Array.from({ length: 12 }, (_, i) => "tear:" + (i + 1)),
+      ...Array.from({ length: 11 }, (_, i) => "tear:" + (i + 2)),
     ],
   );
   assert.equal(new Set(journeySteps.map((s) => s.id)).size, 54);
   assert.ok(journeySteps.every((s) => s.name && s.detail));
-  const copy = [...totk.tabs.flatMap((t) => t.items), ...journeySteps]
-    .flatMap(({ name, detail, group }) => [name, detail, group])
-    .concat(phases.flatMap(({ title, subtitle }) => [title, subtitle]));
-  assert.doesNotMatch(
-    copy.join(" "),
-    /Mineru|Ganondorf|Demon (King|Dragon)|Light Dragon|draconification/i,
+  const hint = (id: string) =>
+    journeySteps.find((step) => step.id === id)!.detail;
+  assert.match(hint("key:compendium"), /alongside the Camera/);
+  assert.match(hint("key:sensor"), /five monster/);
+  assert.match(hint("road:fairy-tera"), /Serenade to a Great Fairy.*1★/);
+  assert.match(hint("road:fairy-mija"), /any order/);
+  assert.match(hint("tear:1"), /New Serenne Stable.*North Hyrule Plain/);
+  assert.match(hint("road:impa-temple"), /after Geoglyph 1/);
+});
+
+test("TotK source and rendered catalog omit hidden identities, plot twists and memory titles", () => {
+  const source = readFileSync(
+    new URL("./data/totk.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(source, totkSpoilers);
+  assert.doesNotMatch(JSON.stringify({ totk, phases }), totkSpoilers);
+});
+
+test("active and partially completed phases share a status even out of order", () => {
+  const { chapters, active } = journey({
+    "key:compendium": 1,
+    rito: 1,
+    goron: 1,
+    zora: 1,
+    gerudo: 1,
+  });
+  assert.equal(active, chapters[0]);
+  assert.deepEqual(
+    chapters.slice(0, 4).map((phase) => phase.status),
+    ["In progress", "In progress", "Completed", "Not started"],
   );
 });
 

@@ -10,11 +10,17 @@ import {
 import { stats, type Progress, type Entry } from "./model.ts";
 
 export function journey(p: Progress) {
-  const chapters = phases.map((phase) => ({
-    ...phase,
-    ...stats(phase.steps, p),
-    next: phase.steps.find((step) => !p[step.id]),
-  }));
+  const first = journeySteps.find((step) => !p[step.id]);
+  const chapters = phases.map((phase) => {
+    const counts = stats(phase.steps, p);
+    const next = phase.steps.find((step) => !p[step.id]);
+    const status = !next
+      ? "Completed"
+      : next === first || counts.completed
+        ? "In progress"
+        : "Not started";
+    return { ...phase, ...counts, next, status };
+  });
   const active = chapters.find((phase) => phase.next);
   return { ...stats(journeySteps, p), chapters, active };
 }

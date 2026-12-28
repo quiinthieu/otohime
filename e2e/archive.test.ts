@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { chromium, type Page, type Request } from "playwright-core";
 import { Pool } from "pg";
 import { games } from "../lib/games/registry.ts";
+import { totkSpoilers } from "../lib/games/fixtures/totk-spoilers.ts";
 import { parseImport } from "../lib/games/import-parsers.ts";
 
 const baseURL = process.env.BASE_URL!;
@@ -631,6 +632,17 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     .getByRole("link")
     .click();
   await page.getByLabel("Hide Completed").waitFor();
+  assert.match(await current.innerText(), /Main Journey & Relics/);
+  const skyview = page.getByRole("checkbox", { name: /Skyview Tower/ });
+  await skyview.first().waitFor();
+  assert.equal(await skyview.count(), 15);
+  assert.ok(
+    await page
+      .getByRole("checkbox", { name: "Lookout Landing Skyview Tower" })
+      .isChecked(),
+  );
+  assert.equal(await island.count(), 0);
+  await page.getByLabel("Search tracker").clear();
   assert.ok(await island.isChecked());
   await clickSave("Great Sky Island", "checkbox");
   await tabs.getByText("Progression Journey").click();
@@ -804,6 +816,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   const publicRead = await guest.request.get("/api/games/progress");
   assert.equal(publicRead.headers()["x-archive-access"], "public");
   const publicData = await publicRead.json();
+  assert.doesNotMatch(JSON.stringify(publicData), totkSpoilers);
   const visible = { ...saved.totk };
   delete visible.Notes;
   delete visible["Next steps"];
@@ -829,10 +842,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       await view.locator(".road-spot, main input, main textarea").count(),
       0,
     );
-    assert.doesNotMatch(
-      await view.content(),
-      /Mark done|Private Notes|private (sky|dive) 515|Mineru|Ganondorf/,
-    );
+    const html = await view.content();
+    assert.doesNotMatch(html, /Mark done|Private Notes|private (sky|dive) 515/);
+    assert.doesNotMatch(html, totkSpoilers);
   }
   async function checkVerdicts(view: Page) {
     for (const path of [paths[0], paths[2], paths[3], kingdom]) {
@@ -890,7 +902,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       }
       const rsc = await view.request.get(path, { headers: { RSC: "1" } });
       assert.ok(rsc.headers()["content-type"].includes("text/x-component"));
-      assert.doesNotMatch(await rsc.text(), privateValues);
+      const payload = await rsc.text();
+      assert.doesNotMatch(payload, privateValues);
+      if (path === kingdom) assert.doesNotMatch(payload, totkSpoilers);
     }
   }
   await checkVerdicts(guest);
@@ -900,7 +914,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         headers: { RSC: rsc },
       });
       assert.equal(response.status(), 200);
-      assert.doesNotMatch(await response.text(), privateValues);
+      const payload = await response.text();
+      assert.doesNotMatch(payload, privateValues);
+      if (path === kingdom) assert.doesNotMatch(payload, totkSpoilers);
     }
   }
   for (const [code, expected] of [
@@ -933,11 +949,15 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   for (const RSC of ["0", "1"]) {
     const response = await page.request.get(kingdom, { headers: { RSC } });
     assert.equal(response.status(), 200);
-    assert.doesNotMatch(await response.text(), privateValues);
+    const payload = await response.text();
+    assert.doesNotMatch(payload, privateValues);
+    assert.doesNotMatch(payload, totkSpoilers);
   }
   const preview = await page.request.get("/api/games/progress");
   assert.equal(preview.headers()["x-archive-access"], "public");
-  assert.deepEqual((await preview.json()).totk, visible);
+  const previewData = await preview.json();
+  assert.doesNotMatch(JSON.stringify(previewData), totkSpoilers);
+  assert.deepEqual(previewData.totk, visible);
   await page.getByRole("button", { name: "Return to Editor" }).click();
   await synced.waitFor();
   assert.equal(

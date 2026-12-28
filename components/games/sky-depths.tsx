@@ -36,12 +36,7 @@ export function SkyDepths({ p }: { p: Progress }) {
           {chapters.map((phase) => (
             <li key={phase.number}>
               <div className="index">
-                {phase.number} ·{" "}
-                {!phase.next
-                  ? "Completed"
-                  : phase.completed
-                    ? "In Progress"
-                    : "Up Next"}
+                {phase.number} · {phase.status}
               </div>
               <h3>{phase.title}</h3>
               <Bar value={phase.completed} total={phase.total} />

@@ -416,10 +416,10 @@ const fabric = (group: string, source: string, rows: string[][]) =>
   catalog(
     group,
     source,
-    rows.map(([name, detail, id]) => [
+    rows.map(([name, detail]) => [
       name + " Fabric",
       detail,
-      id ?? "fabric:" + slug(name),
+      "fabric:" + slug(name),
     ]),
   );
 const photo = (subject: string) => "Sayge · show him a picture of " + subject;
@@ -483,12 +483,15 @@ export const fabrics = [
   ...fabric("Tears of the Kingdom amiibo", "Amiibo-Exclusive", [
     ["Champion’s Leathers", scan("Link (Tears of the Kingdom)")],
     ["Princess Zelda", scan("Zelda (Tears of the Kingdom)")],
-    ["Gerudo-King", scan("Gerudo King (Tears of the Kingdom)")],
+    ["Gerudo-King", scan("Ganondorf (Tears of the Kingdom)")],
     ["Sage of Wind", scan("Tulin")],
     ["Sage of Fire", scan("Yunobo")],
     ["Sage of Water", scan("Sidon")],
     ["Sage of Lightning", scan("Riju")],
-    ["Sage of Spirit", scan("Fifth Sage (Tears of the Kingdom)")],
+    [
+      "Sage of Spirit",
+      "Scan the Tears of the Kingdom series amiibo for the fifth Sage",
+    ],
   ]),
   ...fabric("The Legend of Zelda amiibo", "Amiibo-Exclusive", [
     ["Pixel", scan("Link (The Legend of Zelda)")],
@@ -513,11 +516,7 @@ export const fabrics = [
   ...fabric("Super Smash Bros. amiibo", "Amiibo-Exclusive", [
     ["Sheik", scan("Sheik (Super Smash Bros.)")],
     ["Princess of Twilight", scan("Zelda (Super Smash Bros.)")],
-    [
-      "Gerudo Warrior",
-      scan("Gerudo King (Super Smash Bros.)"),
-      "fabric:demon-king",
-    ],
+    ["Demon King", scan("Ganondorf (Super Smash Bros.)")],
   ]),
 ];
 
@@ -628,7 +627,7 @@ export const keyItems = [
     [
       "Dusk Claymore",
       "“Investigate the Thyphlo Ruins” · Bargainer Statues · " +
-        scan("Gerudo King (Super Smash Bros.)"),
+        scan("Ganondorf (Super Smash Bros.)"),
       "arm:dusk-claymore",
     ],
     [
@@ -768,7 +767,7 @@ export const phases = [
       ),
       step(
         "key:compendium",
-        "Photograph five monsters with the Camera to prepare for Sensor +.",
+        "Unlocks alongside the Camera in “Camera Work in the Depths”.",
       ),
       step(
         "autobuild",
@@ -786,22 +785,22 @@ export const phases = [
       road(
         "fairy-tera",
         "Great Fairy Tera",
-        "Woodland Stable · unlocks armor upgrades up to 1★ (and 4★ with all four fairies).",
+        "Woodland Stable · complete “Serenade to a Great Fairy” first to unlock 1★ upgrades and the other three fairy quests.",
       ),
       road(
         "fairy-mija",
         "Great Fairy Mija",
-        "Snowfield Stable · second Great Fairy for higher armor tiers.",
+        "Snowfield Stable · visit Mija, Cotera and Kaysa in any order to unlock 2★, 3★ and 4★ upgrades.",
       ),
       road(
         "fairy-cotera",
         "Great Fairy Cotera",
-        "Dueling Peaks Stable · third Great Fairy for 3★ upgrades.",
+        "Dueling Peaks Stable · after Tera, each fairy you help adds one armor tier.",
       ),
       road(
         "fairy-kaysa",
         "Great Fairy Kaysa",
-        "Outskirt Stable · fourth Great Fairy to unlock 4★ max upgrades.",
+        "Outskirt Stable · visit any time after Tera. Helping all four fairies unlocks 4★ upgrades.",
       ),
       step(
         "key:sensor",
@@ -852,12 +851,16 @@ export const phases = [
     "Dragon’s Tears in Order",
     "Follow the Forgotten Temple wall to see the memories in sequence.",
     [
+      step(
+        "tear:1",
+        "Meet Impa near New Serenne Stable and inspect the first geoglyph on North Hyrule Plain.",
+      ),
       road(
         "impa-temple",
-        "Impa & the Forgotten Temple",
-        "Meet Impa near New Serenne Stable and inspect the Forgotten Temple map room for the true Geoglyph wall order.",
+        "Forgotten Temple Map Room",
+        "Visit with Impa after Geoglyph 1 to see the wall order for Geoglyphs 2–11.",
       ),
-      ...tears,
+      ...tears.slice(1),
     ],
   ),
   phase(

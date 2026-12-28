@@ -219,15 +219,29 @@ test("TotK fabrics separate 29 in-game finds from 29 amiibo exclusives", () => {
   const amiibo = fabrics.filter((i) => i.source === "Amiibo-Exclusive");
   assert.deepEqual([inGame.length, amiibo.length], [29, 29]);
   assert.ok(fabrics.every((i) => i.name.endsWith(" Fabric") && i.detail));
-  assert.ok(amiibo.every((i) => i.detail.endsWith(" amiibo")));
+  assert.ok(
+    amiibo.every(
+      (i) => i.id === "fabric:sage-of-spirit" || i.detail.endsWith(" amiibo"),
+    ),
+  );
   assert.ok(inGame.every((i) => !/amiibo/i.test(i.detail)));
   for (const [id, figure] of [
-    ["fabric:sage-of-spirit", "Fifth Sage (Tears of the Kingdom)"],
+    ["fabric:gerudo-king", "Ganondorf (Tears of the Kingdom)"],
     ["fabric:sage-of-wind", "Tulin"],
     ["fabric:mirror-of-twilight", "Wolf Link"],
-    ["fabric:demon-king", "Gerudo King (Super Smash Bros.)"],
+    ["fabric:demon-king", "Ganondorf (Super Smash Bros.)"],
   ])
     assert.ok(fabrics.find((i) => i.id === id)?.detail.includes(figure), id);
+  assert.equal(
+    amiibo.find((i) => i.id === "fabric:demon-king")?.name,
+    "Demon King Fabric",
+  );
+  const spirit = amiibo.find((i) => i.id === "fabric:sage-of-spirit")!;
+  assert.equal(spirit.name, "Sage of Spirit Fabric");
+  assert.equal(
+    spirit.detail,
+    "Scan the Tears of the Kingdom series amiibo for the fifth Sage",
+  );
   assert.ok(inGame.some((i) => i.id === "fabric:ordinary"));
   // Three squads each run two “Bring Peace” adventures.
   assert.match(
@@ -262,6 +276,11 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
     assert.ok(ids.has(id), id);
   const legacy = keyItems.filter((i) => i.group === "Legacy & Amiibo Arms");
   assert.equal(legacy.length, 8);
+  assert.ok(
+    legacy
+      .find((i) => i.id === "arm:dusk-claymore")
+      ?.detail.endsWith("Ganondorf (Super Smash Bros.) amiibo"),
+  );
   // Each legacy arm has an in-game source before its amiibo.
   assert.ok(
     legacy.every(
@@ -290,7 +309,7 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
   assert.ok(
     keyItems
       .filter((i) => i.group === "Sages’ Vows")
-      .every((i) => !/Mineru|Zelda|Ganondorf/.test(i.name + i.detail)),
+      .every((i) => !/Zelda|Ganondorf/.test(i.name + i.detail)),
   );
   // Shared entries reuse their original keys and count once.
   const shared = keyItems.filter((i) =>
