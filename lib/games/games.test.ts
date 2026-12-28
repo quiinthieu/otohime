@@ -222,10 +222,10 @@ test("TotK fabrics separate 29 in-game finds from 29 amiibo exclusives", () => {
   assert.ok(amiibo.every((i) => i.detail.endsWith(" amiibo")));
   assert.ok(inGame.every((i) => !/amiibo/i.test(i.detail)));
   for (const [id, figure] of [
-    ["fabric:sage-of-spirit", "Mineru’s Construct"],
+    ["fabric:sage-of-spirit", "Fifth Sage (Tears of the Kingdom)"],
     ["fabric:sage-of-wind", "Tulin"],
     ["fabric:mirror-of-twilight", "Wolf Link"],
-    ["fabric:demon-king", "Ganondorf (Super Smash Bros.)"],
+    ["fabric:demon-king", "Gerudo King (Super Smash Bros.)"],
   ])
     assert.ok(fabrics.find((i) => i.id === id)?.detail.includes(figure), id);
   assert.ok(inGame.some((i) => i.id === "fabric:ordinary"));
