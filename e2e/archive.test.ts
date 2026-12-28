@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Page, type Request } from "playwright-core";
 import { Pool } from "pg";
 import { games } from "../lib/games/registry.ts";
 import { parseImport } from "../lib/games/import-parsers.ts";
@@ -577,18 +577,46 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.match(await current.innerText(), /Progression Journey/);
   assert.equal(await phaseNumbers.count(), 7);
   assert.equal(await spotlight.innerText(), "Great Sky Island");
-  const patch = page.waitForRequest(
-    (req) =>
-      req.method() === "PATCH" && req.url().endsWith("/api/games/progress"),
+  assert.match(
+    await island.evaluate(
+      (el) =>
+        document.getElementById(el.getAttribute("aria-describedby")!)!
+          .innerText,
+    ),
+    /four shrines/,
   );
-  await clickSave("Mark done");
-  assert.deepEqual((await patch).postDataJSON(), { "great-sky-island": 1 });
+  const journeyWrites: unknown[] = [];
+  const recordStep = (req: Request) => {
+    if (req.method() === "PATCH" && req.url().endsWith("/api/games/progress"))
+      journeyWrites.push(req.postDataJSON());
+  };
+  page.on("request", recordStep);
+  const stepSaved = page.waitForResponse("**/api/games/progress");
+  await page
+    .getByRole("button", { name: "Mark Great Sky Island done" })
+    .dblclick();
+  assert.equal((await stepSaved).status(), 200);
+  await synced.waitFor();
+  page.off("request", recordStep);
+  assert.deepEqual(journeyWrites, [{ "great-sky-island": 1 }]);
   assert.equal(await spotlight.innerText(), "Lookout Landing Skyview Tower");
   assert.ok(await island.isChecked());
-  await clickSave("Paraglider", "checkbox");
+  for (const [name, key] of [
+    ["Lookout Landing Skyview Tower", "Enter"],
+    ["Paraglider", "Space"],
+  ]) {
+    const response = page.waitForResponse("**/api/games/progress");
+    await page
+      .getByRole("button", { name: "Mark " + name + " done" })
+      .press(key);
+    assert.equal((await response).status(), 200);
+    await synced.waitFor();
+    assert.ok(await page.getByRole("checkbox", { name }).isChecked());
+  }
+  await clickSave("Lookout Landing Skyview Tower", "checkbox");
   await clickSave("First Hestu Bag Upgrade", "checkbox");
   assert.equal(await spotlight.innerText(), "Lookout Landing Skyview Tower");
-  await clickSave("Mark done");
+  await clickSave("Mark Lookout Landing Skyview Tower done");
   assert.equal(await spotlight.innerText(), "Camera Work in the Depths");
   await page.getByText("1 / 15 mapped").waitFor();
   await page.getByRole("button", { name: "Up Next" }).click();

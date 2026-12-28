@@ -56,7 +56,11 @@ export function ProgressionJourney({
           <button
             className="btn-sm"
             disabled={disabled}
-            onClick={() => save({ [next.id]: 1 })}
+            aria-label={"Mark " + next.name + " done"}
+            onClick={(event) => {
+              // The next step replaces this one immediately. Keyboard clicks have detail 0.
+              if (event.detail < 2) save({ [next.id]: 1 });
+            }}
           >
             Mark done
           </button>
@@ -143,6 +147,7 @@ export function ProgressionJourney({
                 <input
                   type="checkbox"
                   aria-label={row.name}
+                  aria-describedby={"road-detail-" + row.id}
                   disabled={disabled}
                   checked={!!p[row.id]}
                   onChange={(event) =>
@@ -150,7 +155,7 @@ export function ProgressionJourney({
                   }
                 />
                 <strong>{row.name}</strong>
-                <span>{row.detail}</span>
+                <span id={"road-detail-" + row.id}>{row.detail}</span>
               </label>
             );
           })}
