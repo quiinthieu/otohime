@@ -107,7 +107,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
       [135, 70, 53, 0],
       [65, 0, 0],
       [101, 180, 36, 38, 21],
-      [50, 12, 135, 58, 58, 0],
+      [54, 50, 12, 135, 58, 58, 0],
     ],
   );
   assert.deepEqual(
@@ -137,7 +137,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
     );
   }
   assert.equal(new Set(cards.flatMap(keys)).size, 255);
-  // TotK repeats a few entries on its gear tab with the same key.
+  // TotK reuses catalog entries on the gear and progression tabs.
   for (const g of games)
     assert.equal(
       rules.get(g.slug)?.size,
@@ -148,7 +148,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
           .flatMap(keys),
       ).size + Object.keys(g.fields ?? {}).length,
     );
-  assert.equal(rules.get("totk")?.size, 413);
+  assert.equal(rules.get("totk")?.size, 420);
 });
 test("TotK bounds and four-world backups include only catalogued fields", () => {
   const bounds = {
@@ -219,15 +219,29 @@ test("TotK fabrics separate 29 in-game finds from 29 amiibo exclusives", () => {
   const amiibo = fabrics.filter((i) => i.source === "Amiibo-Exclusive");
   assert.deepEqual([inGame.length, amiibo.length], [29, 29]);
   assert.ok(fabrics.every((i) => i.name.endsWith(" Fabric") && i.detail));
-  assert.ok(amiibo.every((i) => i.detail.endsWith(" amiibo")));
+  assert.ok(
+    amiibo.every(
+      (i) => i.id === "fabric:sage-of-spirit" || i.detail.endsWith(" amiibo"),
+    ),
+  );
   assert.ok(inGame.every((i) => !/amiibo/i.test(i.detail)));
   for (const [id, figure] of [
-    ["fabric:sage-of-spirit", "Mineru’s Construct"],
+    ["fabric:gerudo-king", "Ganondorf (Tears of the Kingdom)"],
     ["fabric:sage-of-wind", "Tulin"],
     ["fabric:mirror-of-twilight", "Wolf Link"],
     ["fabric:demon-king", "Ganondorf (Super Smash Bros.)"],
   ])
     assert.ok(fabrics.find((i) => i.id === id)?.detail.includes(figure), id);
+  assert.equal(
+    amiibo.find((i) => i.id === "fabric:demon-king")?.name,
+    "Demon King Fabric",
+  );
+  const spirit = amiibo.find((i) => i.id === "fabric:sage-of-spirit")!;
+  assert.equal(spirit.name, "Sage of Spirit Fabric");
+  assert.equal(
+    spirit.detail,
+    "Scan the Tears of the Kingdom series amiibo for the fifth Sage",
+  );
   assert.ok(inGame.some((i) => i.id === "fabric:ordinary"));
   // Three squads each run two “Bring Peace” adventures.
   assert.match(
@@ -262,6 +276,11 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
     assert.ok(ids.has(id), id);
   const legacy = keyItems.filter((i) => i.group === "Legacy & Amiibo Arms");
   assert.equal(legacy.length, 8);
+  assert.ok(
+    legacy
+      .find((i) => i.id === "arm:dusk-claymore")
+      ?.detail.endsWith("Ganondorf (Super Smash Bros.) amiibo"),
+  );
   // Each legacy arm has an in-game source before its amiibo.
   assert.ok(
     legacy.every(
@@ -290,12 +309,14 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
   assert.ok(
     keyItems
       .filter((i) => i.group === "Sages’ Vows")
-      .every((i) => !/Mineru|Zelda|Ganondorf/.test(i.name + i.detail)),
+      .every((i) => !/Zelda|Ganondorf/.test(i.name + i.detail)),
   );
   // Shared entries reuse their original keys and count once.
   const shared = keyItems.filter((i) =>
     totk.tabs.some(
-      (t) => t.key !== "items" && t.items.some((j) => j.id === i.id),
+      (t) =>
+        !["items", "progression"].includes(t.key) &&
+        t.items.some((j) => j.id === i.id),
     ),
   );
   assert.deepEqual(
@@ -310,7 +331,7 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
       "fabric:addisons",
     ],
   );
-  assert.equal(milestones(totk).length, 306);
+  assert.equal(milestones(totk).length, 313);
 });
 
 test("every PR #50 TotK key keeps its bound so live saves load unchanged", () => {

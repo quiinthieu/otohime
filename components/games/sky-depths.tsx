@@ -8,11 +8,13 @@ import {
   tears,
   towers,
 } from "@/lib/games/data/totk";
+import { journey } from "@/lib/games/journey";
 import { stats, type Progress } from "@/lib/games/model";
 import { Bar, Exhibit, Relic } from "./display";
 import { Gallery } from "./gallery";
 
 export function SkyDepths({ p }: { p: Progress }) {
+  const { chapters, completed, total } = journey(p);
   const cases = skyArmory(p);
   const pieces = cases.flatMap((g) => g.pieces);
   const gear = keyGear(p);
@@ -26,6 +28,22 @@ export function SkyDepths({ p }: { p: Progress }) {
   ];
   return (
     <>
+      <Exhibit
+        title="Progression Journey"
+        note={completed + " / " + total + " steps"}
+      >
+        <ol className="road-exhibit">
+          {chapters.map((phase) => (
+            <li key={phase.number}>
+              <div className="index">
+                {phase.number} · {phase.status}
+              </div>
+              <h3>{phase.title}</h3>
+              <Bar value={phase.completed} total={phase.total} />
+            </li>
+          ))}
+        </ol>
+      </Exhibit>
       <Exhibit
         title="Three-Layer Exploration Ledger"
         note="120 surface shrines · 32 sky shrines"

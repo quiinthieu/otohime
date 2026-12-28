@@ -3,6 +3,7 @@ import {
   counters,
   fabrics,
   keyItems,
+  journeySteps,
   medals as monsters,
   tears,
   towers,
@@ -218,8 +219,7 @@ export function summarize(archive: Archive) {
         ) + "/51",
     },
     totk: {
-      Journey:
-        count([...story, ...depths], t) + "/" + (story.length + depths.length),
+      Journey: count(journeySteps, t) + "/" + journeySteps.length,
       Armory: owned + "/" + gear.length,
       Fabrics: count(fabrics, t) + "/" + fabrics.length,
       Towers: count(towers, t) + "/" + towers.length,

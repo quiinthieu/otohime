@@ -16,11 +16,11 @@ test("an empty cabinet counts tracked entries only, with no unearned trophies", 
       summary.stars,
       summary.skulls,
     ],
-    [994, 0, 0, 0, 0, 0],
+    [1001, 0, 0, 0, 0, 0],
   );
   assert.deepEqual(
     summary.worlds.map((w) => w.total),
-    [258, 65, 365, 306],
+    [258, 65, 365, 313],
   );
   assert.ok(summary.worlds.every((w) => w.percent === 0 && !w.earned.length));
   assert.deepEqual(summary.featured, []);
@@ -92,7 +92,7 @@ test("every catalog milestone has a path to completion", () => {
       full.copies,
       full.superior,
     ],
-    [994, 100, 24, 692, 255, 12],
+    [1001, 100, 24, 692, 255, 12],
   );
   assert.equal(
     armory(archive.botw)
@@ -117,7 +117,7 @@ test("every catalog milestone has a path to completion", () => {
   assert.equal(kingdom.filter((name) => name.endsWith(" ★★★★")).length, 35);
   assert.ok(!kingdom.includes("Mystic ★★★★"));
   assert.deepEqual(full.worlds[3].disciplines, {
-    Journey: "17/17",
+    Journey: "54/54",
     Armory: "135/135",
     Fabrics: "58/58",
     Towers: "15/15",
@@ -139,7 +139,7 @@ test("rating and review are independent of all milestones", () => {
   for (const { slug } of games)
     archive[slug] = { rating: 10, review: "Loved it" };
   const summary = summarize(archive);
-  assert.equal(summary.total, 994);
+  assert.equal(summary.total, 1001);
   assert.equal(summary.completed, 0);
   assert.ok(summary.worlds.every((w) => !w.percent && !w.earned.length));
 });
@@ -154,7 +154,7 @@ test("TotK counts completed targets once and only awards finished groups", () =>
   };
   const partial = summarize({ ...empty(), totk: p });
   const world = partial.worlds[3];
-  assert.deepEqual([world.completed, world.total, world.percent], [2, 306, 1]);
+  assert.deepEqual([world.completed, world.total, world.percent], [2, 313, 1]);
   assert.equal(partial.stars, 3);
   assert.equal(partial.starLimit, 692);
   assert.equal(world.disciplines.Armory, "1/135");

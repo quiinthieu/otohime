@@ -48,7 +48,9 @@ export function validate(slug: string, value: unknown) {
     const bound = allowed.get(id);
     ensure(bound !== undefined);
     // Empty strings explicitly unset fields on PATCH and never persist.
-    if (bound === "rating") ensure(v === "" || isRating(v));
+    if (slug === "totk" && id.startsWith("road:") && typeof v === "boolean")
+      p[id] = Number(v);
+    else if (bound === "rating") ensure(v === "" || isRating(v));
     else if (bound === "review") {
       ensure(
         typeof v === "string" &&

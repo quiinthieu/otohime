@@ -488,7 +488,10 @@ export const fabrics = [
     ["Sage of Fire", scan("Yunobo")],
     ["Sage of Water", scan("Sidon")],
     ["Sage of Lightning", scan("Riju")],
-    ["Sage of Spirit", scan("Mineru’s Construct")],
+    [
+      "Sage of Spirit",
+      "Scan the Tears of the Kingdom series amiibo for the fifth Sage",
+    ],
   ]),
   ...fabric("The Legend of Zelda amiibo", "Amiibo-Exclusive", [
     ["Pixel", scan("Link (The Legend of Zelda)")],
@@ -693,6 +696,236 @@ export const keyItems = [
   ]),
 ];
 
+// The road is an ordered view of the catalog. Only the seven road:* stops
+// add progress keys. A readout has no ID and can never be a save target.
+const stops = new Map(
+  [...keyItems, ...story, ...towers, ...depths, ...tears].map((item) => [
+    item.id,
+    item,
+  ]),
+);
+function step(id: string, hint?: string, title?: string): Entry {
+  const item = stops.get(id);
+  if (!item) throw new Error("Missing journey step " + id);
+  return { ...item, name: title ?? item.name, detail: hint ?? item.detail };
+}
+function road(id: string, name: string, detail: string): Entry {
+  return {
+    id: "road:" + id,
+    name,
+    detail,
+    group: "Progression Journey",
+    filter: "Essentials",
+  };
+}
+type Readout =
+  | "towers"
+  | "prep"
+  | "shrines"
+  | "lightroots"
+  | "wills"
+  | "medals"
+  | "armor"
+  | "fabrics";
+function phase(title: string, subtitle: string, rows: (Entry | Readout)[]) {
+  return {
+    title,
+    subtitle,
+    rows,
+    steps: rows.filter((row) => typeof row !== "string"),
+  };
+}
+
+export const phases = [
+  phase(
+    "Awakening & Lookout Landing",
+    "Leave the sky island and open Hyrule.",
+    [
+      step(
+        "great-sky-island",
+        "Finish the four shrines and return to the Temple of Time to reach the surface.",
+      ),
+      step("tower:landing", "Reveal your first surface and sky maps."),
+      step(
+        "paraglider",
+        "Meet Purah at Lookout Landing to glide safely from towers.",
+      ),
+      road(
+        "hestu",
+        "First Hestu Bag Upgrade",
+        "Meet Hestu near Lindor’s Brow or Lookout Landing for early weapon, bow, and shield slots.",
+      ),
+    ],
+  ),
+  phase(
+    "Early Essentials",
+    "Pick up time-saving tools and open the way to stronger armor.",
+    [
+      step(
+        "camera",
+        "Join Robbie and Josha’s first Depths expedition to unlock the Camera and Hyrule Compendium.",
+      ),
+      step(
+        "key:compendium",
+        "Unlocks alongside the Camera in “Camera Work in the Depths”.",
+      ),
+      step(
+        "autobuild",
+        "Visit the Great Abandoned Central Mine to rebuild favorite designs in seconds.",
+      ),
+      step(
+        "kohga:central",
+        "Finish the encounter at the Great Abandoned Central Mine to start the Depths trail.",
+      ),
+      road(
+        "gazette",
+        "Lucky Clover Gazette",
+        "Start “Potential Princess Sightings!” near Rito Village to unlock stable quests and Great Fairies.",
+      ),
+      road(
+        "fairy-tera",
+        "Great Fairy Tera",
+        "Woodland Stable · complete “Serenade to a Great Fairy” first to unlock 1★ upgrades and the other three fairy quests.",
+      ),
+      road(
+        "fairy-mija",
+        "Great Fairy Mija",
+        "Snowfield Stable · visit Mija, Cotera and Kaysa in any order to unlock 2★, 3★ and 4★ upgrades.",
+      ),
+      road(
+        "fairy-cotera",
+        "Great Fairy Cotera",
+        "Dueling Peaks Stable · after Tera, each fairy you help adds one armor tier.",
+      ),
+      road(
+        "fairy-kaysa",
+        "Great Fairy Kaysa",
+        "Outskirt Stable · visit any time after Tera. Helping all four fairies unlocks 4★ upgrades.",
+      ),
+      step(
+        "key:sensor",
+        "Show Robbie five monster entries at Hateno Tech Lab to track photographed targets.",
+      ),
+      step(
+        "key:heros-path",
+        "Bring Robbie data from 15 shrines to retrace your route.",
+      ),
+      step(
+        "key:medallion-1",
+        "Retrieve the prototype from Akkala Ancient Tech Lab for Robbie to set a travel point.",
+      ),
+      step(
+        "key:medallion-2",
+        "Map 10 Skyview Towers for a second travel point.",
+      ),
+      step(
+        "key:medallion-3",
+        "Map all 15 Skyview Towers for a third travel point.",
+      ),
+      "towers",
+    ],
+  ),
+  phase(
+    "Regional Phenomena (Recommended Order)",
+    "Start with mobility and work up to the hardest temple.",
+    [
+      step(
+        "rito",
+        "Wind Temple · Tulin’s horizontal gust extends every glide.",
+      ),
+      step(
+        "goron",
+        "Fire Temple · Yunobo’s charge breaks rock walls and ore in the Depths.",
+      ),
+      step(
+        "zora",
+        "Water Temple · Sidon’s water shield protects against hits and heat.",
+      ),
+      step(
+        "gerudo",
+        "Lightning Temple · save the toughest temple and boss for last.",
+      ),
+    ],
+  ),
+  phase(
+    "Dragon’s Tears in Order",
+    "Follow the Forgotten Temple wall to see the memories in sequence.",
+    [
+      step(
+        "tear:1",
+        "Meet Impa near New Serenne Stable and inspect the first geoglyph on North Hyrule Plain.",
+      ),
+      road(
+        "impa-temple",
+        "Forgotten Temple Map Room",
+        "Visit with Impa after Geoglyph 1 to see the wall order for Geoglyphs 2–11.",
+      ),
+      ...tears.slice(1),
+    ],
+  ),
+  phase(
+    "Mid-Game Turning Point",
+    "Return to the main trail after all four Regional Phenomena.",
+    [
+      step("castle"),
+      step("fifth-sage"),
+      step(
+        "spirit",
+        "Follow the clues from the Ring Ruins to complete this chapter.",
+      ),
+      step("master-sword", "Recover the blade before the final stretch."),
+      step(
+        "kohga:gerudo",
+        "Resume the Depths trail at the Abandoned Gerudo Mine.",
+      ),
+      step(
+        "kohga:lanayru",
+        "Follow the next lead to the Abandoned Lanayru Mine.",
+      ),
+      step("kohga:hebra", "Finish the trail at the Abandoned Hebra Mine."),
+    ],
+  ),
+  phase(
+    "Endgame Prep & Final Journey",
+    "Gather the Champion Arms and check your gear before the finale.",
+    [
+      step(
+        "arm:hylian-shield",
+        "Search the Hyrule Castle docks for a durable shield.",
+      ),
+      step("arm:eagle-bow"),
+      step("arm:breaker"),
+      step("arm:trident"),
+      step("arm:scimitar"),
+      step("arm:daybreaker"),
+      "prep",
+      step("finale", undefined, "The Final Journey"),
+    ],
+  ),
+  phase(
+    "Post-Game Completion",
+    "Optional collections and keepsakes for a 100% playthrough.",
+    [
+      "shrines",
+      "lightroots",
+      "wills",
+      "medals",
+      "armor",
+      "fabrics",
+      step("keep:hestu"),
+      step("keep:wells"),
+      step("fabric:koltins"),
+      step("fabric:robbies"),
+      step("fabric:addisons"),
+    ],
+  ),
+].map((phase, index) => ({
+  ...phase,
+  number: String(index + 1).padStart(2, "0"),
+}));
+
+export const journeySteps = phases.flatMap((phase) => phase.steps);
+
 export const journal = { Notes: "notes", "Next steps": "notes" } as const;
 
 export const totk: Game = {
@@ -703,6 +936,12 @@ export const totk: Game = {
   playing: true,
   fields: journal,
   tabs: [
+    {
+      key: "progression",
+      name: "Progression Journey",
+      chip: "Progression",
+      items: journeySteps,
+    },
     {
       key: "journey",
       name: "Main Journey & Relics",
