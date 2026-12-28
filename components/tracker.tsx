@@ -20,6 +20,7 @@ import { SECTIONS, rupees, ALL_FAIRY_FEES } from "@/lib/games/data/temple";
 import { journal } from "@/lib/games/data/totk";
 import { tracked } from "@/lib/games/registry";
 import { href, matches } from "./hub";
+import { ProgressionJourney } from "./games/progression-journey";
 import { Dialog } from "./dialogs";
 import {
   Build,
@@ -252,6 +253,7 @@ export function TrackerView({
   const { items, key } = current;
   const total = stats(tracked(current), p),
     upgrade = key === "stars";
+  const progression = key === "progression";
   const filtered = items.filter(
     (i) =>
       pass(category, i, p) &&
@@ -276,46 +278,55 @@ export function TrackerView({
       : key === "oils"
         ? ["Farming tips"]
         : [];
+  const tabs = (
+    <div className="mode-bar knot">
+      <div className="seg">
+        {game.tabs.map((t) => (
+          <Link
+            key={t.key}
+            className={"seg-item " + (key === t.key ? "on" : "")}
+            href={href(game, t.key)}
+          >
+            {t.name}
+            {t.items.length > 0 && (
+              <span className="seg-cnt">
+                {t.key === "gwent"
+                  ? "173 + 7"
+                  : t.key === "loot" || t.key === "skills"
+                    ? ""
+                    : t.items.length}
+              </span>
+            )}
+          </Link>
+        ))}
+      </div>
+      {!progression && !!items.length && (
+        <b className="mono">
+          {upgrade &&
+            items.reduce((n, i) => n + Number(p[i.id] || 0), 0) + " / 280 ★ · "}
+          {key === "armory" &&
+            items.filter((i) => p[i.id]).length +
+              " collected · " +
+              items.reduce((n, i) => n + Number(p[i.upgrade!] || 0), 0) +
+              " / " +
+              items.filter((i) => i.upgrade).length * 4 +
+              " ★ · "}
+          {total.completed} / {total.total}{" "}
+          {upgrade ? "★★★★ maxed" : "complete"}
+        </b>
+      )}
+    </div>
+  );
+  if (progression)
+    return (
+      <>
+        {tabs}
+        {owner && <ProgressionJourney {...controls} find={find} />}
+      </>
+    );
   return (
     <>
-      <div className="mode-bar knot">
-        <div className="seg">
-          {game.tabs.map((t) => (
-            <Link
-              key={t.key}
-              className={"seg-item " + (key === t.key ? "on" : "")}
-              href={href(game, t.key)}
-            >
-              {t.name}
-              {t.items.length > 0 && (
-                <span className="seg-cnt">
-                  {t.key === "gwent"
-                    ? "173 + 7"
-                    : t.key === "loot" || t.key === "skills"
-                      ? ""
-                      : t.items.length}
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
-        {!!items.length && (
-          <b className="mono">
-            {upgrade &&
-              items.reduce((n, i) => n + Number(p[i.id] || 0), 0) +
-                " / 280 ★ · "}
-            {key === "armory" &&
-              items.filter((i) => p[i.id]).length +
-                " collected · " +
-                items.reduce((n, i) => n + Number(p[i.upgrade!] || 0), 0) +
-                " / " +
-                items.filter((i) => i.upgrade).length * 4 +
-                " ★ · "}
-            {total.completed} / {total.total}{" "}
-            {upgrade ? "★★★★ maxed" : "complete"}
-          </b>
-        )}
-      </div>
+      {tabs}
       {!!items.length && (
         <section className="filters">
           <div className="filter-strip">

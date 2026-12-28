@@ -107,7 +107,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
       [135, 70, 53, 0],
       [65, 0, 0],
       [101, 180, 36, 38, 21],
-      [50, 12, 135, 58, 58, 0],
+      [54, 50, 12, 135, 58, 58, 0],
     ],
   );
   assert.deepEqual(
@@ -137,7 +137,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
     );
   }
   assert.equal(new Set(cards.flatMap(keys)).size, 255);
-  // TotK repeats a few entries on its gear tab with the same key.
+  // TotK reuses catalog entries on the gear and progression tabs.
   for (const g of games)
     assert.equal(
       rules.get(g.slug)?.size,
@@ -148,7 +148,7 @@ test("complete Canvas catalogs with distinct progress keys", () => {
           .flatMap(keys),
       ).size + Object.keys(g.fields ?? {}).length,
     );
-  assert.equal(rules.get("totk")?.size, 413);
+  assert.equal(rules.get("totk")?.size, 420);
 });
 test("TotK bounds and four-world backups include only catalogued fields", () => {
   const bounds = {
@@ -295,7 +295,9 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
   // Shared entries reuse their original keys and count once.
   const shared = keyItems.filter((i) =>
     totk.tabs.some(
-      (t) => t.key !== "items" && t.items.some((j) => j.id === i.id),
+      (t) =>
+        !["items", "progression"].includes(t.key) &&
+        t.items.some((j) => j.id === i.id),
     ),
   );
   assert.deepEqual(
@@ -310,7 +312,7 @@ test("TotK key items cover abilities, vows, legendary, amiibo and horse gear", (
       "fabric:addisons",
     ],
   );
-  assert.equal(milestones(totk).length, 306);
+  assert.equal(milestones(totk).length, 313);
 });
 
 test("every PR #50 TotK key keeps its bound so live saves load unchanged", () => {

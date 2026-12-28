@@ -708,3 +708,38 @@ details.case[open] > summary::before {
 details.case > summary h3 {
   flex: 1;
 }
+
+.road-exhibit {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  border-block: 1px solid var(--rule);
+  background: var(--surface);
+}
+.road-exhibit li {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+}
+.road-exhibit .index {
+  color: var(--jade);
+  letter-spacing: 0.04em;
+}
+.road-exhibit h3 {
+  flex: 1;
+  font: 18px/1.25 var(--serif);
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1120px) {
+  .road-exhibit {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .road-exhibit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

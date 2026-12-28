@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { journeySteps, phases, totk } from "./data/totk.ts";
 import { journey, readouts } from "./journey.ts";
-import { rules } from "./registry.ts";
+import { summarize } from "./cabinet.ts";
+import { validate } from "./import-parsers.ts";
+import { empty, rules } from "./registry.ts";
 
 test("all 413 PR #51 IDs, field types and limits are unchanged", () => {
   // Sorted [ID, rule] pairs from cbbc943, before adding the seven road keys.
@@ -96,4 +98,51 @@ test("readouts follow existing counters, ownership and stars independently", () 
       [1, 58],
     ],
   );
+});
+
+test("the default tab reuses 47 keys and adds exactly seven boolean stops", () => {
+  assert.deepEqual(
+    totk.tabs.map((tab) => tab.key),
+    [
+      "progression",
+      "journey",
+      "exploration",
+      "armory",
+      "fabrics",
+      "items",
+      "journal",
+    ],
+  );
+  const ids = journeySteps.map((s) => s.id);
+  const previous = new Set(
+    totk.tabs.slice(1).flatMap((tab) => tab.items.map((i) => i.id)),
+  );
+  const added = ids.filter((id) => !previous.has(id));
+  assert.deepEqual(added, [
+    "road:hestu",
+    "road:gazette",
+    "road:fairy-tera",
+    "road:fairy-mija",
+    "road:fairy-cotera",
+    "road:fairy-kaysa",
+    "road:impa-temple",
+  ]);
+  assert.equal(previous.size, 306);
+  for (const id of ids) assert.equal(rules.get("totk")!.get(id), 1);
+  for (const id of added) {
+    for (const value of [0, 1, true, false])
+      assert.deepEqual(validate("totk", { [id]: value }), {
+        [id]: Number(value),
+      });
+    for (const value of [-1, 2, 0.5, "1", null, {}, [], NaN, Infinity])
+      assert.throws(() => validate("totk", { [id]: value }));
+  }
+  assert.throws(() => validate("totk", { "road:unknown": true }));
+  assert.throws(() => validate("totk", { rito: true }));
+  const saved = Object.fromEntries(ids.map((id) => [id, 1]));
+  const summary = summarize({ ...empty(), totk: saved });
+  assert.equal(summary.completed, 54);
+  assert.equal(summary.worlds[3].completed, 54);
+  assert.equal(summary.worlds[3].total, 313);
+  assert.equal(summary.total, 1001);
 });

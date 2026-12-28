@@ -56,6 +56,7 @@ async function writes(
   for (const [method, path] of [
     ["PATCH", "botw/progress"],
     ["PATCH", "totk/progress"],
+    ["PATCH", "progress"],
     ["POST", "import"],
     ["POST", "oot/reset"],
   ]) {
@@ -137,6 +138,32 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         "Clear rating should fit on one line",
       );
     }
+    if (path === kingdom) {
+      const rows = page.locator(
+        ".road-spot, .road-step, .road-phase header, .road-meter, .road-exhibit, .road-exhibit li",
+      );
+      const collisions = await rows.evaluateAll((rows) =>
+        rows
+          .filter((row) => {
+            const boxes = Array.from(row.children, (child) =>
+              child.getBoundingClientRect(),
+            );
+            return boxes.some((a, i) =>
+              boxes
+                .slice(i + 1)
+                .some(
+                  (b) =>
+                    a.left < b.right &&
+                    b.left < a.right &&
+                    a.top < b.bottom &&
+                    b.top < a.bottom,
+                ),
+            );
+          })
+          .map((row) => row.textContent),
+      );
+      assert.deepEqual(collisions, [], mode + " " + width + " " + theme);
+    }
     await checkContrast(page);
     if (process.env.SCREENSHOTS)
       await page.screenshot({
@@ -203,7 +230,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         if (path === paths[0]) {
           const plates = page.locator(".world-plate");
           assert.equal(await plates.count(), games.length);
-          await page.getByText(/4 Worlds · 994 Milestones/i).waitFor();
+          await page.getByText(/4 Worlds · 1,001 Milestones/i).waitFor();
           await page.locator('[data-world="totk"] .playing').waitFor();
           const boxes = await plates.evaluateAll((items) =>
             items.map((item) => item.getBoundingClientRect().toJSON()),
@@ -516,6 +543,9 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await clickSave("Save snapshot");
   await studio(page, kingdom);
   for (const data of [
+    { "road:hestu": 2 },
+    { "road:fairy-kaysa": "1" },
+    { "road:unknown": true },
     { shrines: 153 },
     { "tear:13": 1 },
     { "star:glide-mask": 5 },
@@ -531,6 +561,57 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     });
     assert.equal(invalid.status(), 400);
   }
+  const invalidRoad = await page.request.patch("/api/games/progress", {
+    headers: { Origin: baseURL, "X-Game-Slug": "totk" },
+    data: { "road:gazette": "false" },
+  });
+  assert.equal(invalidRoad.status(), 400);
+  const tabs = page.locator(".seg");
+  const current = page.locator(".seg-item.on");
+  const spotlight = page.locator(".road-spot h2");
+  const phaseNumbers = page.locator(".road-number");
+  const island = page.getByRole("checkbox", {
+    name: "Great Sky Island",
+    exact: true,
+  });
+  assert.match(await current.innerText(), /Progression Journey/);
+  assert.equal(await phaseNumbers.count(), 7);
+  assert.equal(await spotlight.innerText(), "Great Sky Island");
+  const patch = page.waitForRequest(
+    (req) =>
+      req.method() === "PATCH" && req.url().endsWith("/api/games/progress"),
+  );
+  await clickSave("Mark done");
+  assert.deepEqual((await patch).postDataJSON(), { "great-sky-island": 1 });
+  assert.equal(await spotlight.innerText(), "Lookout Landing Skyview Tower");
+  assert.ok(await island.isChecked());
+  await clickSave("Paraglider", "checkbox");
+  await clickSave("First Hestu Bag Upgrade", "checkbox");
+  assert.equal(await spotlight.innerText(), "Lookout Landing Skyview Tower");
+  await clickSave("Mark done");
+  assert.equal(await spotlight.innerText(), "Camera Work in the Depths");
+  await page.getByText("1 / 15 mapped").waitFor();
+  await page.getByRole("button", { name: "Up Next" }).click();
+  assert.deepEqual(await phaseNumbers.allTextContents(), ["02"]);
+  await page.getByRole("button", { name: "Completed" }).click();
+  assert.deepEqual(await phaseNumbers.allTextContents(), ["01"]);
+  await page.getByRole("button", { name: "All Phases" }).click();
+  assert.equal(await phaseNumbers.count(), 7);
+  await page
+    .locator(".road-meter")
+    .filter({ hasText: "Regional Skyview Towers" })
+    .getByRole("link")
+    .click();
+  await page.getByLabel("Hide Completed").waitFor();
+  assert.ok(await island.isChecked());
+  await clickSave("Great Sky Island", "checkbox");
+  await tabs.getByText("Progression Journey").click();
+  await spotlight.waitFor();
+  assert.equal(await island.isChecked(), false);
+  assert.equal(await spotlight.innerText(), "Great Sky Island");
+  await clickSave("Lookout Landing Skyview Tower", "checkbox");
+  await tabs.getByText("Main Journey & Relics").click();
+  await page.getByLabel("Hide Completed").waitFor();
   await clickSave("Great Sky Island", "checkbox");
   await page.getByLabel("Hide Completed").check();
   assert.equal(
@@ -677,6 +758,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   assert.equal(saved["witcher-3"]["Next steps"], "private plans 515");
   assert.equal(saved.totk.Notes, "private sky 515");
   assert.equal(saved.totk["Next steps"], "private dive 515");
+  assert.equal(saved.totk["road:hestu"], 1);
   assert.equal(saved.totk["tower:landing"], 1);
   assert.equal(saved.totk["great-sky-island"], 1);
   assert.equal(saved.totk["star:glide-mask"], 4);
@@ -707,6 +789,23 @@ test("public archive, owner saves and Canvas migration", async (t) => {
     assert.equal(publicData[slug].rating, 9.5);
     assert.equal(publicData[slug].review, review);
   }
+  async function publicJourney(view: Page) {
+    const phases = view.locator(".road-exhibit li");
+    assert.equal(await phases.count(), 7);
+    assert.equal(await phases.locator(".cabinet-rule").count(), 7);
+    assert.match(
+      (await phases.first().textContent()) ?? "",
+      /01 · Completed.*4 \/ 4/,
+    );
+    assert.equal(
+      await view.locator(".road-spot, main input, main textarea").count(),
+      0,
+    );
+    assert.doesNotMatch(
+      await view.content(),
+      /Mark done|Private Notes|private (sky|dive) 515|Mineru|Ganondorf/,
+    );
+  }
   async function checkVerdicts(view: Page) {
     for (const path of [paths[0], paths[2], paths[3], kingdom]) {
       await studio(view, path);
@@ -728,7 +827,7 @@ test("public archive, owner saves and Canvas migration", async (t) => {
       }
       assert.doesNotMatch(await view.content(), privateValues);
       if (path === kingdom) {
-        assert.equal(await view.locator("main input,main textarea").count(), 0);
+        await publicJourney(view);
         await view.getByText("12 / 152", { exact: true }).waitFor();
         assert.equal(
           await view.locator('.rank[aria-label="4 of 4 stars"]').count(),
@@ -802,6 +901,12 @@ test("public archive, owner saves and Canvas migration", async (t) => {
   await page.getByRole("button", { name: "Preview as Visitor" }).click();
   await page.locator(".preview-ribbon").waitFor();
   assert.doesNotMatch(await page.content(), privateValues);
+  await publicJourney(page);
+  for (const RSC of ["0", "1"]) {
+    const response = await page.request.get(kingdom, { headers: { RSC } });
+    assert.equal(response.status(), 200);
+    assert.doesNotMatch(await response.text(), privateValues);
+  }
   const preview = await page.request.get("/api/games/progress");
   assert.equal(preview.headers()["x-archive-access"], "public");
   assert.deepEqual((await preview.json()).totk, visible);
@@ -1087,10 +1192,14 @@ test("public archive, owner saves and Canvas migration", async (t) => {
           .getByRole("button", { name: "Return to Editor" })
           .click();
         await inspector.locator(".archive").waitFor();
-        if (path !== paths[0] && theme === "Light")
+        if (path !== paths[0] && theme === "Light") {
+          if (path === kingdom)
+            await studio(inspector, kingdom + "?tab=journey");
           await checkEditor(inspector, path, width);
+        }
         if (path === kingdom) {
           for (const tab of [
+            "journey",
             "exploration",
             "armory",
             "fabrics",
@@ -1139,7 +1248,10 @@ test("public archive, owner saves and Canvas migration", async (t) => {
         .waitFor();
       await page.keyboard.press("Escape");
     }
-    await page.locator(".seg-item").nth(1).click();
+    await page
+      .locator(".seg-item")
+      .nth(path === kingdom ? 2 : 1)
+      .click();
     await page
       .locator(".seg-item.on")
       .filter({ hasText: /Upgrades|Fairy|Gwent|Exploration/ })

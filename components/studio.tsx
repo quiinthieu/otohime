@@ -80,7 +80,12 @@ export function OwnerEditor({
       try {
         const response = await fetch("/api/games/" + path, {
           method: patchSlug ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(path === "progress" && patchSlug
+              ? { "X-Game-Slug": patchSlug }
+              : {}),
+          },
           body: JSON.stringify(data),
         });
         if (!response.ok) throw Error();
@@ -114,7 +119,13 @@ export function OwnerEditor({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const saveProgress = (delta: Progress) =>
-    send(slug + "/progress", delta, slug);
+    send(
+      slug === "totk" && (!tab || tab === "progression")
+        ? "progress"
+        : slug + "/progress",
+      delta,
+      slug,
+    );
   const openImport = () => show("Import Code"),
     close = () => show("");
   const navigation = (

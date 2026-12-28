@@ -934,6 +934,12 @@ export const totk: Game = {
   fields: journal,
   tabs: [
     {
+      key: "progression",
+      name: "Progression Journey",
+      chip: "Progression",
+      items: journeySteps,
+    },
+    {
       key: "journey",
       name: "Main Journey & Relics",
       chip: "Journey",

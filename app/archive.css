@@ -831,3 +831,178 @@ dialog .g-meta {
     padding: 0;
   }
 }
+
+/* Progression Journey */
+.road-spot,
+.road-phase header,
+.road-meter,
+.road-step {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+}
+.road-spot {
+  grid-template-columns: minmax(190px, 25%) 1fr auto;
+  gap: 28px;
+  margin-top: 18px;
+  padding: 24px;
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--jade) 7%, transparent),
+      transparent 64%
+    ),
+    var(--surface);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--jade);
+}
+.road-spot .index,
+.road-spot .mono,
+.road-phase header .mono,
+.road-meter a {
+  color: var(--jade);
+}
+.road-spot h2 {
+  font: italic clamp(27px, 3vw, 38px) / 1.1 var(--serif);
+  margin-bottom: 6px;
+}
+.road .track {
+  order: 0;
+  width: 100%;
+  min-width: 0;
+}
+.road-spot .track {
+  margin: 10px 0;
+}
+.road-spot .btn-sm,
+.road-pills [aria-pressed="true"] {
+  background: var(--jade);
+  color: var(--paper);
+  border-color: var(--jade);
+}
+.road-spot .btn-sm {
+  padding: 12px 20px;
+}
+.road .btn-sm:enabled:hover {
+  background: var(--plum);
+  color: var(--paper);
+  border-color: var(--plum);
+}
+.road .filters {
+  justify-content: space-between;
+}
+.road-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.road-pills button {
+  border-radius: 24px;
+}
+.road-phase {
+  margin: 28px 0;
+}
+.road-phase.knot::before {
+  top: 24px;
+}
+.road-phase header {
+  grid-template-columns: auto 1fr auto;
+  padding-bottom: 16px;
+}
+.road-number {
+  font: italic 38px/1 var(--serif);
+  color: var(--gold);
+}
+.road-phase[data-active="true"] :is(.road-number, h3) {
+  color: var(--jade);
+}
+.road-phase h3 {
+  font: 26px/1.2 var(--serif);
+}
+.road p,
+.road-step > span:last-child {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.road-step {
+  grid-template-columns: auto auto minmax(0, 2fr) minmax(0, 3fr);
+  padding: 13px 10px;
+  border-top: 1px solid var(--rule);
+  cursor: pointer;
+}
+.road-step .mono {
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  width: 28px;
+  line-height: 26px;
+  text-align: center;
+}
+.road-step:has(:checked) :is(.mono, strong) {
+  color: var(--jade);
+}
+.road-step:hover,
+.road-readout {
+  background: var(--surface);
+}
+.road-step strong,
+.road-readout strong {
+  font: 500 19px/1.25 var(--serif);
+}
+.road-readout {
+  padding: 14px;
+  border-top: 1px solid var(--rule);
+}
+.road-meter {
+  grid-template-columns: 2fr 2fr 1fr 1.5fr;
+}
+.road-readout h4,
+.road-meter a {
+  font: 12px/1.5 var(--mono);
+}
+.road-meter a {
+  justify-self: end;
+}
+.road-meter a:hover {
+  text-decoration: underline;
+}
+.road-readout > * + * {
+  margin-top: 14px;
+}
+@media (max-width: 760px) {
+  .road-spot {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    gap: 16px;
+  }
+  .road-phase header,
+  .road-meter {
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+  }
+  .road-phase header > div {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .road-step {
+    grid-template-columns: auto auto 1fr;
+    gap: 6px 10px;
+    padding-inline: 0;
+  }
+  .road-step > span:last-child {
+    grid-column: 3;
+  }
+  .road-meter .track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .road-meter a {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-block: 6px;
+  }
+  .road-pills button {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+}

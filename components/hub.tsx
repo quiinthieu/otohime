@@ -7,6 +7,7 @@ import {
   score,
 } from "@/lib/games/model";
 import { formatRating, isRating } from "@/lib/games/rating";
+import { journey } from "@/lib/games/journey";
 import { games, milestones, tracked } from "@/lib/games/registry";
 
 export const href = (game: Game, tab?: string, item?: Entry) =>
@@ -15,7 +16,13 @@ export const href = (game: Game, tab?: string, item?: Entry) =>
   (tab ? "?tab=" + tab : "") +
   (item ? "&find=" + encodeURIComponent(item.name) : "");
 export const catalog = games.flatMap((game) =>
-  game.tabs.flatMap((tab) => tab.items.map((item) => ({ game, tab, item }))),
+  game.tabs.flatMap((tab) =>
+    tab.items
+      .filter(
+        (item) => tab.key !== "progression" || item.id.startsWith("road:"),
+      )
+      .map((item) => ({ game, tab, item })),
+  ),
 );
 export function matches(i: Entry, q: string) {
   return [
@@ -150,21 +157,25 @@ export function Hub({ archive }: { archive: Archive }) {
         <section className="panel">
           <h2 className="panel-head">Quick Targets</h2>
           {games.map((g) => {
-            const next = catalog.find(
-              (x) =>
-                x.game === g &&
-                !score(x.item, archive[g.slug]).done &&
-                !x.item.id.startsWith("loot"),
-            );
+            const step =
+              g.slug === "totk" && journey(archive.totk).active?.next;
+            const target = step
+              ? { tab: g.tabs[0], item: step }
+              : catalog.find(
+                  (x) =>
+                    x.game === g &&
+                    !score(x.item, archive[g.slug]).done &&
+                    !x.item.id.startsWith("loot"),
+                );
             return (
-              next && (
+              target && (
                 <Link
                   key={g.slug}
                   className="dense-row"
-                  href={href(g, next.tab.key, next.item)}
+                  href={href(g, target.tab.key, target.item)}
                 >
                   <span className="tag-game">{g.short}</span>
-                  <span className="grow">{next.item.name}</span>→
+                  <span className="grow">{target.item.name}</span>→
                 </Link>
               )
             );

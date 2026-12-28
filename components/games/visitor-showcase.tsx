@@ -67,13 +67,17 @@ function Folio({
             card. Each cabinet holds a little of what I’ve found along the way.
           </p>
           <span className="index">
-            {worlds.length} Worlds · {total} Milestones
+            {worlds.length} Worlds · {total.toLocaleString("en")} Milestones
           </span>
         </div>
       </header>
       <dl className="folio-strip">
         {[
-          [completed, total, "Milestones Completed · " + percent + "%"],
+          [
+            completed,
+            total.toLocaleString("en"),
+            "Milestones Completed · " + percent + "%",
+          ],
           [stars, summary.starLimit + " ★", "Great Fairy Armor Stars"],
           [copies, 255, "Gwent Copies Collected"],
           [skulls, 100, "Gold Skulltulas Found"],
